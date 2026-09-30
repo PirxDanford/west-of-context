@@ -1,0 +1,51 @@
+{
+  "manifest": {
+    "format_version": "1.0.0",
+    "story_id": "ca86c3ae-5f4d-4cb4-9ee6-14577ac85163",
+    "story_version": "1.0.0",
+    "title": "Demo Story",
+    "language": "en",
+    "minimum_game_version": "1.0.0",
+    "author": "West of Context",
+    "source": "Built-in demo storyline",
+    "attribution": "Original demo for West of Context",
+    "license": "CC0-1.0"
+  },
+  "story": {
+    "id": "ca86c3ae-5f4d-4cb4-9ee6-14577ac85163",
+    "version": "1.0.0",
+    "title": "Demo Story",
+    "start_location": "hall",
+    "inventory": ["key"],
+    "journal": ["The brass lamp has gone dark."],
+    "quest_flags": {"lamp_lit": false},
+    "locations": {
+      "hall": {
+        "id": "hall",
+        "name": "Old Hall",
+        "description": "A quiet stone hall, with a garden visible to the east.",
+        "exits": {"east": "garden"},
+        "entities": [{
+          "id": "lamp",
+          "name": "Brass lamp",
+          "visible": true,
+          "description": "A brass lamp with a dark wick.",
+          "dialogue": [{"topic": "help", "response": "The key fits the lamp's base."}],
+          "item_uses": [{
+            "item": "key",
+            "outcome": "The key turns and the lamp lights.",
+            "consume": true,
+            "journal_fact": "The lamp is lit.",
+            "quest_flag": "lamp_lit"
+          }]
+        }]
+      },
+      "garden": {
+        "id": "garden",
+        "name": "Walled Garden",
+        "description": "A small garden bordered by high stone walls.",
+        "exits": {"west": "hall"}
+      }
+    }
+  }
+}

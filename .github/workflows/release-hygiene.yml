@@ -1,0 +1,42 @@
+name: Release hygiene
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog-and-artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Require changelog entry and reject generated artifacts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          diff_range="${BASE_SHA}...${HEAD_SHA}"
+          if [[ ! -s CHANGELOG.md ]] || ! grep -Eq '^## \[(Unreleased|[0-9]+\.[0-9]+\.[0-9]+)\]' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md must contain an [Unreleased] or SemVer release heading."
+            exit 1
+          fi
+
+          product_changes="$(git diff --name-only "$diff_range" -- cmd internal go.mod go.sum)"
+          if [[ -n "$product_changes" ]] && git diff --quiet "$diff_range" -- CHANGELOG.md; then
+            echo "::error::Product changes require a CHANGELOG.md entry."
+            printf '%s\n' "$product_changes"
+            exit 1
+          fi
+
+          generated_files="$(git diff --name-only --diff-filter=ACMRT "$diff_range" | grep -E '(^|/)(build|dist|coverage)/|(^|/)[^/]+\.(exe|test|out|prof|cover)$|(^|/)\.vscode/mcp\.json$' || true)"
+          if [[ -n "$generated_files" ]]; then
+            echo "::error::Generated or local-only artifacts must not be committed."
+            printf '%s\n' "$generated_files"
+            exit 1
+          fi

@@ -1,0 +1,176 @@
+{
+  "manifest": {
+    "format_version": "1.0.0",
+    "story_id": "8c6db9f2-3c29-4f45-9b66-5c62559c94e1",
+    "story_version": "1.0.0",
+    "title": "The Brassbound Escape",
+    "language": "en",
+    "minimum_game_version": "1.0.0",
+    "author": "West of Context",
+    "source": "Built-in steampunk escape room",
+    "attribution": "Original scenario for West of Context",
+    "license": "CC0-1.0"
+  },
+  "story": {
+    "id": "8c6db9f2-3c29-4f45-9b66-5c62559c94e1",
+    "version": "1.0.0",
+    "title": "The Brassbound Escape",
+    "start_location": "room-1",
+    "inventory": ["blackened_glass", "ratchet_key", "brass_key", "tuning_fork"],
+    "journal": ["A brass automaton sealed you inside an abandoned steamworks. The only way out is through the great exit door."],
+    "quest_flags": {
+      "room1_riddle_solved": false,
+      "room2_door_open": false,
+      "steam_pressure_balanced": false,
+      "room3_door_open": false,
+      "room3_riddle_solved": false,
+      "exit_open": false
+    },
+    "presentation_profiles": [
+      {
+        "id": "storybook",
+        "label": "Storybook",
+        "narration_intensity": "playful",
+        "voice_style": "warm",
+        "visual_style": "illustrated",
+        "author_guidance": "Keep suspense adventurous and playful. Describe danger without graphic detail."
+      },
+      {
+        "id": "cinematic",
+        "label": "Cinematic",
+        "narration_intensity": "dramatic",
+        "voice_style": "measured",
+        "visual_style": "cinematic",
+        "author_guidance": "Emphasize scale, machinery, atmosphere, and changes in viewpoint without inventing events."
+      }
+    ],
+    "default_presentation_profile_id": "storybook",
+    "allow_presentation_profile_selection": true,
+    "presentation_profile_transitions": [
+      {"event_id": "enter-clockwork-egress", "profile_id": "cinematic"}
+    ],
+    "locations": {
+      "room-1": {
+        "id": "room-1",
+        "name": "Room 1: The Sootglass Vestibule",
+        "description": "A copper furnace breathes behind a cage of brass ribs. A lamp throws a sharp beam across a wall inscription. To the east, a riveted door bears a key-shaped crank and a dark glass socket.",
+        "exits": {"east": "room-2"},
+        "exit_requirements": {"east": ["room2_door_open"]},
+        "entities": [
+          {
+            "id": "shadow_inscription",
+            "name": "The shadow inscription",
+            "visible": true,
+            "description": "The riddle reads: 'I have no voice, yet follow every lamp. I lengthen when the light sinks, and vanish when all light is gone. What am I?' A bronze socket sits beneath the words.",
+            "dialogue": [{"topic": "riddle", "response": "The answer is made where light is blocked. The smoke-blackened glass in your kit may show it."}],
+            "item_uses": [{
+              "item": "blackened_glass",
+              "outcome": "You set the blackened glass in the beam. A crisp shadow falls across the inscription, and hidden gears click into place. The first riddle is solved.",
+              "journal_fact": "The shadow riddle in Room 1 is solved. The sootglass token has become warm.",
+              "quest_flag": "room1_riddle_solved"
+            }]
+          },
+          {
+            "id": "room2_door",
+            "name": "The east bulkhead",
+            "visible": true,
+            "description": "A heavy brass bulkhead blocks the way east. Its ratchet socket is covered by a small shutter that has just clicked open.",
+            "item_uses": [{
+              "item": "ratchet_key",
+              "outcome": "The ratchet key bites into the exposed socket. With three turns and a hiss of steam, the bulkhead swings open.",
+              "journal_fact": "The bulkhead from Room 1 to Room 2 is open.",
+              "quest_flag": "room2_door_open",
+              "required_quest_flags": ["room1_riddle_solved"]
+            }]
+          }
+        ]
+      },
+      "room-2": {
+        "id": "room-2",
+        "name": "Room 2: The Pressure Gallery",
+        "description": "Three pressure pipes cross a tiled gallery. Their needles tremble in the red. A second bulkhead leads north; its locking wheel will not budge while the pipes fight each other.",
+        "exits": {"west": "room-1", "north": "room-3"},
+        "exit_requirements": {"north": ["room3_door_open"]},
+        "entities": [
+          {
+            "id": "pressure_wheel",
+            "name": "The pressure-balancing wheel",
+            "visible": true,
+            "description": "A four-spoke regulator rattles between LOW, HIGH, and RETURN. The etched instruction says: 'Feed the return before opening the crown.'",
+            "dialogue": [{"topic": "instruction", "response": "The return pipe must be seated first. Use the ratchet key to settle the regulator before forcing the north bulkhead."}],
+            "item_uses": [{
+              "item": "ratchet_key",
+              "outcome": "You seat the return pipe, then ease the regulator through low and high. The needles settle into the green; balanced steam now feeds the north lock.",
+              "failure_outcome": "The ratchet catches and slips. The pressure needles keep trembling; you can try again.",
+              "check": {
+                "rule_id": "pressure-wheel-balance",
+                "dice_sides": [20],
+                "selection": "sum",
+                "target": 8,
+                "operator": "gte",
+                "disclosure": "public"
+              },
+              "journal_fact": "Steam pressure in Room 2 is balanced.",
+              "quest_flag": "steam_pressure_balanced"
+            }]
+          },
+          {
+            "id": "room3_door",
+            "name": "The north bulkhead",
+            "visible": true,
+            "description": "A narrow north door is held by a pressure bolt and a brass keyway.",
+            "item_uses": [{
+              "item": "brass_key",
+              "outcome": "The balanced pressure retracts the bolt. Your brass key turns, and the north bulkhead opens with a low metallic groan.",
+              "journal_fact": "The bulkhead from Room 2 to Room 3 is open.",
+              "quest_flag": "room3_door_open",
+              "required_quest_flags": ["steam_pressure_balanced"]
+            }]
+          }
+        ]
+      },
+      "room-3": {
+        "id": "room-3",
+        "event_id": "enter-clockwork-egress",
+        "name": "Room 3: The Clockwork Egress",
+        "description": "A towering clockwork door fills the far wall. Its face has a silent bell, a tuning fork cradle, and a final keyway. Three tiny apertures are dark; one is shaped like the shadow cast by a lamp.",
+        "exits": {"south": "room-2", "out": "outside"},
+        "exit_requirements": {"out": ["exit_open"]},
+        "entities": [
+          {
+            "id": "resonance_riddle",
+            "name": "The silent bell riddle",
+            "visible": true,
+            "description": "The inscription reads: 'Name the first thing the light surrendered, and I will answer in a note no ear can hear.' The bell's inner gears are still.",
+            "dialogue": [{"topic": "riddle", "response": "This riddle refers to the shadow revealed by the inscription in Room 1. The tuning fork can carry that answer into the silent bell."}],
+            "item_uses": [{
+              "item": "tuning_fork",
+              "outcome": "You strike the fork against the bell. Because the shadow riddle is already solved, the vibration finds its hidden pitch. The bell moves without a sound, and the final keyway lights.",
+              "journal_fact": "The silent bell in Room 3 answered the tuning fork. Its riddle depended on the shadow discovered in Room 1.",
+              "quest_flag": "room3_riddle_solved",
+              "required_quest_flags": ["room1_riddle_solved"]
+            }]
+          },
+          {
+            "id": "exit_door",
+            "name": "The great exit door",
+            "visible": true,
+            "description": "The great brass exit door has a final keyway, now lit by the bell's mechanism. Beyond it, cold night air seeps through the frame.",
+            "item_uses": [{
+              "item": "brass_key",
+              "outcome": "The brass key turns. Pistons withdraw one by one, the great exit door opens, and you escape the steamworks in a gust of cold night air. You win.",
+              "journal_fact": "The great exit door is open. You escaped the steamworks.",
+              "quest_flag": "exit_open"
+            }]
+          }
+        ]
+      },
+      "outside": {
+        "id": "outside",
+        "name": "Outside the Steamworks",
+        "description": "Night air washes the soot from your face. Behind you, the brassbound door stands open and the steamworks falls silent. You escaped.",
+        "entities": []
+      }
+    }
+  }
+}

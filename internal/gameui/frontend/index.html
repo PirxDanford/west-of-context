@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>West of Context</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="topbar">
+    <div>
+      <p class="eyebrow">LOCAL GAME SYSTEM</p>
+      <h1>West of Context</h1>
+    </div>
+    <div id="statusBadge" class="status-badge" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="statusText">Checking MCP listener</span>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="connection-section" aria-labelledby="connectionHeading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">SERVER</p>
+          <h2 id="connectionHeading">MCP connection</h2>
+        </div>
+        <div class="text-scale" aria-label="Text size controls">
+          <label for="textScale">Text size</label>
+          <input id="textScale" type="range" min="80" max="160" step="10" value="100" aria-label="Text size percentage">
+          <output id="textScaleValue" for="textScale">100%</output>
+        </div>
+      </div>
+
+      <div class="endpoint-row">
+        <div class="endpoint-copy">
+          <span class="field-label">Local endpoint</span>
+          <code id="localEndpoint">Unavailable</code>
+        </div>
+        <button id="copyLocal" class="secondary-button" type="button">Copy setup</button>
+      </div>
+
+      <div class="lan-row">
+        <div class="lan-copy">
+          <label class="toggle-label" for="lanAccess">
+            <input id="lanAccess" type="checkbox">
+            <span>Allow authenticated connections from this local network</span>
+          </label>
+          <p id="lanDetails" class="secondary-text">LAN access is off.</p>
+        </div>
+        <button id="copyLan" class="secondary-button" type="button" disabled>Copy LAN setup</button>
+      </div>
+
+      <p class="security-note">LAN traffic uses unencrypted HTTP. Use only on a trusted network; never expose this port publicly.</p>
+      <p id="actionMessage" class="action-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="sessionSection" class="session-section" aria-labelledby="sessionHeading" hidden>
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">CURRENT CLIENT SESSION</p>
+          <h2 id="sessionHeading">Game metadata</h2>
+        </div>
+        <span id="actionCount" class="count-badge">0 actions</span>
+      </div>
+      <dl class="metadata-grid">
+        <div><dt>Game ID</dt><dd id="gameId">-</dd></div>
+        <div><dt>Game version</dt><dd id="gameVersion">-</dd></div>
+        <div><dt>Story ID</dt><dd id="storyId">-</dd></div>
+      </dl>
+      <div class="action-result" aria-live="polite">
+        <span class="field-label">Latest action result</span>
+        <p id="latestOutcome">No action result yet.</p>
+      </div>
+      <div id="sceneMedia" class="scene-media" hidden>
+        <p class="field-label">Player-supplied scene media</p>
+        <img id="sceneImage" alt="Player-supplied image for the current game state">
+      </div>
+    </section>
+
+    <section class="library-section" aria-label="Local library status">
+      <span id="storyCount">0 stories installed</span>
+      <span id="lastOperation">Ready</span>
+    </section>
+
+    <section class="pairing-section" aria-labelledby="pairingHeading">
+      <div class="pairing-copy">
+        <h2 id="pairingHeading">Pairing token</h2>
+        <p>Rotating the token disconnects existing MCP clients until their setup is updated.</p>
+      </div>
+      <button id="rotateToken" class="secondary-button" type="button">Rotate token</button>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

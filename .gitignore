@@ -1,0 +1,17 @@
+# Go build and test output
+/west-of-context
+/west-of-context.exe
+*.test
+*.out
+coverage/
+
+# Wails build output
+/build/
+/dist/
+
+# Local editor MCP configuration
+/.vscode/mcp.json
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
