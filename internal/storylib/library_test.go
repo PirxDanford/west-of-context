@@ -313,6 +313,90 @@ func TestPackageFormatVersionOneSupportsScenePerspectives(t *testing.T) {
 	}
 }
 
+func TestItemAcquisitionRequiresStoryAndGameVersionSupport(t *testing.T) {
+	library, err := New(t.TempDir(), game.CurrentGameVersion)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	story := game.Storyline{
+		ID: testStoryID, Version: "1.0.0", Title: "Test Story", StartLocation: "room",
+		Locations: map[string]game.Location{
+			"room": {
+				ID: "room", Name: "Test Room",
+				Entities: []game.Entity{{
+					ID: "relic", Name: "Relic", Visible: true, PickupItem: "relic", PickupEventID: "relic-found",
+				}},
+			},
+		},
+		Events: map[string]game.StoryEvent{"relic-found": {GrantItems: []string{"shard"}}},
+	}
+	source := func(storyFormatVersion, minimumGameVersion string) string {
+		t.Helper()
+		data, err := json.Marshal(map[string]any{
+			"manifest": Manifest{
+				FormatVersion: PackageFormatVersion, StoryFormatVersion: storyFormatVersion,
+				StoryID: testStoryID, StoryVersion: "1.0.0", Title: "Test Story",
+				Language: "en", MinimumGameVersion: minimumGameVersion,
+			},
+			"story": story,
+		})
+		if err != nil {
+			t.Fatalf("marshal source: %v", err)
+		}
+		return string(data)
+	}
+
+	if _, issues := library.Preview(source("1.0.0", "1.0.0"), nil); len(issues) == 0 {
+		t.Fatal("Preview(schema 1.0 with item acquisition) succeeded")
+	}
+	if _, issues := library.Preview(source("1.1.0", "1.0.0"), nil); len(issues) == 0 {
+		t.Fatal("Preview(game 1.0 with item acquisition) succeeded")
+	}
+	if _, issues := library.Preview(source("1.2.0", "1.1.0"), nil); len(issues) == 0 {
+		t.Fatal("Preview(future story schema) succeeded")
+	}
+	if _, issues := library.Install(source("1.1.0", "1.1.0"), nil, false); issues != nil {
+		t.Fatalf("Install(schema and game 1.1 with item acquisition) error = %v", issues)
+	}
+	if _, err := library.Get(testStoryID); err != nil {
+		t.Fatalf("Get(valid item acquisition package) error = %v", err)
+	}
+
+	manifest := Manifest{
+		FormatVersion: PackageFormatVersion, StoryFormatVersion: "1.1.0",
+		StoryID: testStoryID, StoryVersion: "1.0.0", Title: "Test Story",
+		Language: "en", MinimumGameVersion: "1.0.0",
+	}
+	packageBytes, issues := makePackage(manifest, story, nil)
+	if len(issues) != 0 {
+		t.Fatalf("makePackage(invalid minimum game version) issues = %#v", issues)
+	}
+	if err := os.WriteFile(filepath.Join(library.Root(), testStoryID+PackageExtension), packageBytes, 0o600); err != nil {
+		t.Fatalf("WriteFile(invalid package) error = %v", err)
+	}
+	if _, err := library.Get(testStoryID); err == nil {
+		t.Fatal("Get(package declaring an insufficient minimum game version) succeeded")
+	}
+}
+
+func TestBrassMeridianExampleUsesSupportedVersions(t *testing.T) {
+	library, err := New(t.TempDir(), game.CurrentGameVersion)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	filename := filepath.Join("..", "..", "examples", "the-brass-meridian-v1.0.0.wocstory")
+	document, err := library.OpenPackageFile(filename)
+	if err != nil {
+		t.Fatalf("OpenPackageFile(example) error = %v", err)
+	}
+	if document.Manifest.StoryFormatVersion != game.StorylineFormatVersion || document.Manifest.MinimumGameVersion != game.CurrentGameVersion {
+		t.Fatalf("example versions = schema %q, minimum game %q", document.Manifest.StoryFormatVersion, document.Manifest.MinimumGameVersion)
+	}
+	if len(document.Story.Locations) != 90 || len(document.Story.Events) == 0 {
+		t.Fatalf("example story has %d locations and %d events, want 90 locations and events", len(document.Story.Locations), len(document.Story.Events))
+	}
+}
+
 func TestPackageAndStorySchemaVersionsAreIndependent(t *testing.T) {
 	library, err := New(t.TempDir(), "1.0.0")
 	if err != nil {
@@ -489,7 +573,7 @@ func TestPackageBytesAreDeterministicAndDiscoveryIsShallow(t *testing.T) {
 }
 
 func TestBrassboundEscapeRequiresBothRiddlesAndOpensFinalExit(t *testing.T) {
-	library, err := New(t.TempDir(), "1.0.0")
+	library, err := New(t.TempDir(), game.CurrentGameVersion)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}

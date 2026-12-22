@@ -30,7 +30,7 @@ When the player asks for an image of the current scene:
 1. Read fresh context with `get_game_context(game_id)`.
 2. Create a simple, self-contained SVG illustration from scratch using only the player-visible context. Use vector shapes and paths; do not add hidden facts, external assets, scripts, or network references.
 3. Send the SVG source through `display_game_svg` with the same `game_id`, the context’s exact `state_revision`, and the `svg` markup string. SVG is sent as text; it does not need base64 encoding.
-4. If a client-created PNG or JPEG is available instead, it may be sent through `display_game_image` with the same `game_id` and `state_revision`, its MIME type, and standard base64 image data.
+4. If a client-created PNG or JPEG is available instead, send it through `display_game_image` with the same `game_id` and `state_revision` and the absolute `image_path` of the saved file (preferred; never paste base64 into the call unless no file exists). `mime_type` is optional.
 5. If either display call is rejected as stale, refresh context and create or select an image for the latest revision before retrying.
 
 ## Audio workflow

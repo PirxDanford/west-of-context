@@ -8,13 +8,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 const (
 	SaveFormatVersion      = "1.0.0"
-	StorylineFormatVersion = "1.0.0"
+	StorylineFormatVersion = "1.1.0"
 	MaxSaveBytes           = 64 << 20
 )
 
@@ -47,6 +49,15 @@ type savePayload struct {
 	InitialPresentationProfileID string                 `json:"initial_presentation_profile_id,omitempty"`
 	PresentationProfileID        string                 `json:"presentation_profile_id,omitempty"`
 	PresentationArtifacts        []PresentationArtifact `json:"presentation_artifacts,omitempty"`
+	CollectedPickups             []savedPickup          `json:"collected_pickups,omitempty"`
+	FiredStoryEvents             []string               `json:"fired_story_events,omitempty"`
+	CreatedAt                    string                 `json:"created_at,omitempty"`
+	UpdatedAt                    string                 `json:"updated_at,omitempty"`
+}
+
+type savedPickup struct {
+	LocationID string `json:"location_id"`
+	EntityID   string `json:"entity_id"`
 }
 
 // ExportSave serializes one authoritative game snapshot and its structured history.
@@ -72,6 +83,10 @@ func (e *Engine) ExportSave(gameID string) ([]byte, error) {
 		InitialPresentationProfileID: instance.initialPresentationProfileID,
 		PresentationProfileID:        instance.presentationProfileID,
 		PresentationArtifacts:        clonePresentationArtifacts(instance.presentationArtifacts),
+		CollectedPickups:             sortedCollectedPickups(instance.collectedPickups),
+		FiredStoryEvents:             sortedTrueMapKeys(instance.firedStoryEvents),
+		CreatedAt:                    formatGameTime(instance.createdAt),
+		UpdatedAt:                    formatGameTime(instance.updatedAt),
 	}
 	gameVersion := instance.gameVersion
 	storyID := instance.story.ID
@@ -110,7 +125,7 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	if err := decoder.Decode(&extra); err != io.EOF {
 		return GameSummary{}, fmt.Errorf("%w: save contains trailing data", ErrSaveCorrupt)
 	}
-	if envelope.FormatVersion != SaveFormatVersion || envelope.StoryFormatVersion != StorylineFormatVersion {
+	if envelope.FormatVersion != SaveFormatVersion || !storyFormatVersionSupportedBy(envelope.StoryFormatVersion) {
 		return GameSummary{}, fmt.Errorf("%w: unsupported save or storyline format", ErrSaveIncompatible)
 	}
 	if !gameVersionSupportedBy(envelope.GameVersion, e.gameVersion) {
@@ -135,6 +150,9 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	}
 	if !storyFormatSupportsScenePerspectives(envelope.StoryFormatVersion) && storyHasScenePerspectives(payload.Story) {
 		return GameSummary{}, fmt.Errorf("%w: embedded story uses spatial relations or perspectives not supported by its declared format", ErrSaveCorrupt)
+	}
+	if !storyFormatSupportsAcquisition(envelope.StoryFormatVersion) && storyHasAcquisitionFeatures(payload.Story) {
+		return GameSummary{}, fmt.Errorf("%w: embedded story uses item acquisition features not supported by its declared format", ErrSaveCorrupt)
 	}
 	if !saveFormatSupportsProfiles(envelope.FormatVersion) && saveHasPresentationProfileHistory(payload) {
 		return GameSummary{}, fmt.Errorf("%w: save contains profile history not supported by its declared format", ErrSaveCorrupt)
@@ -162,6 +180,20 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	if err := validatePresentationArtifacts(payload.PresentationArtifacts, payload.StateRevision, payload.Actions); err != nil {
 		return GameSummary{}, fmt.Errorf("%w: presentation media is invalid: %v", ErrSaveCorrupt, err)
 	}
+	collectedPickups, firedStoryEvents, err := validateSavedAcquisitionState(payload.Story, payload.CollectedPickups, payload.FiredStoryEvents)
+	if err != nil {
+		return GameSummary{}, fmt.Errorf("%w: item acquisition state is invalid: %v", ErrSaveCorrupt, err)
+	}
+	createdAt, createdErr := parseGameTime(payload.CreatedAt)
+	updatedAt, updatedErr := parseGameTime(payload.UpdatedAt)
+	if createdErr != nil || updatedErr != nil {
+		return GameSummary{}, fmt.Errorf("%w: session timestamps are invalid", ErrSaveCorrupt)
+	}
+	if persist {
+		// A save imported as a new local game starts its own session now.
+		createdAt = time.Now().UTC().Truncate(time.Second)
+		updatedAt = createdAt
+	}
 	random, err := newRandomStream()
 	if err != nil {
 		return GameSummary{}, err
@@ -181,6 +213,8 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 		story:                        cloneStory(payload.Story),
 		locationID:                   payload.LocationID,
 		inventory:                    append([]string(nil), payload.Inventory...),
+		collectedPickups:             collectedPickups,
+		firedStoryEvents:             firedStoryEvents,
 		character:                    cloneCharacter(payload.Character),
 		journal:                      append([]string(nil), payload.Journal...),
 		questFlags:                   cloneBoolMap(payload.QuestFlags),
@@ -192,6 +226,8 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 		initialPresentationProfileID: payload.InitialPresentationProfileID,
 		presentationProfileID:        payload.PresentationProfileID,
 		presentationArtifacts:        clonePresentationArtifacts(payload.PresentationArtifacts),
+		createdAt:                    createdAt,
+		updatedAt:                    updatedAt,
 	}
 	e.mu.Lock()
 	if _, exists := e.games[localGameID]; exists {
@@ -209,6 +245,69 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 		}
 	}
 	return instance.summary(), nil
+}
+
+func sortedCollectedPickups(pickups map[pickupKey]bool) []savedPickup {
+	result := make([]savedPickup, 0, len(pickups))
+	for key, collected := range pickups {
+		if collected {
+			result = append(result, savedPickup{LocationID: key.LocationID, EntityID: key.EntityID})
+		}
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].LocationID != result[j].LocationID {
+			return result[i].LocationID < result[j].LocationID
+		}
+		return result[i].EntityID < result[j].EntityID
+	})
+	return result
+}
+
+func sortedTrueMapKeys(values map[string]bool) []string {
+	result := make([]string, 0, len(values))
+	for value, enabled := range values {
+		if enabled {
+			result = append(result, value)
+		}
+	}
+	sort.Strings(result)
+	return result
+}
+
+func validateSavedAcquisitionState(story Storyline, pickups []savedPickup, eventIDs []string) (map[pickupKey]bool, map[string]bool, error) {
+	collected := make(map[pickupKey]bool, len(pickups))
+	for _, pickup := range pickups {
+		key := pickupKey{LocationID: pickup.LocationID, EntityID: pickup.EntityID}
+		location, exists := story.Locations[key.LocationID]
+		if !exists {
+			return nil, nil, fmt.Errorf("pickup refers to missing location %q", key.LocationID)
+		}
+		found := false
+		for _, entity := range location.Entities {
+			if entity.ID == key.EntityID && entity.PickupItem != "" {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return nil, nil, fmt.Errorf("pickup refers to missing or non-pickup entity %q", key.EntityID)
+		}
+		if collected[key] {
+			return nil, nil, fmt.Errorf("pickup for entity %q is duplicated", key.EntityID)
+		}
+		collected[key] = true
+	}
+	fired := make(map[string]bool, len(eventIDs))
+	for _, eventID := range eventIDs {
+		if _, exists := story.Events[eventID]; !exists {
+			return nil, nil, fmt.Errorf("fired event %q has no item-grant effect", eventID)
+		}
+		if fired[eventID] {
+			return nil, nil, fmt.Errorf("fired event %q is duplicated", eventID)
+		}
+		fired[eventID] = true
+	}
+	return collected, fired, nil
 }
 
 func marshalSave(envelope saveEnvelope) ([]byte, error) {
@@ -307,15 +406,29 @@ func validatePresentationProfileHistory(initialProfileID, activeProfileID string
 }
 
 func storyFormatSupportsChecks(formatVersion string) bool {
-	return formatVersion == StorylineFormatVersion
+	return storyFormatSupportsFeature(formatVersion, "1.0.0")
 }
 
 func storyFormatSupportsProfiles(formatVersion string) bool {
-	return formatVersion == StorylineFormatVersion
+	return storyFormatSupportsFeature(formatVersion, "1.0.0")
 }
 
 func storyFormatSupportsScenePerspectives(formatVersion string) bool {
-	return formatVersion == StorylineFormatVersion
+	return storyFormatSupportsFeature(formatVersion, "1.0.0")
+}
+
+func storyFormatSupportsAcquisition(formatVersion string) bool {
+	return storyFormatSupportsFeature(formatVersion, "1.1.0")
+}
+
+func storyFormatSupportsFeature(formatVersion, minimumVersion string) bool {
+	return storyFormatVersionSupportedBy(formatVersion) && gameVersionSupportedBy(minimumVersion, formatVersion)
+}
+
+func storyFormatVersionSupportedBy(formatVersion string) bool {
+	format, formatOK := parseReleaseVersion(formatVersion)
+	current, currentOK := parseReleaseVersion(StorylineFormatVersion)
+	return formatOK && currentOK && format[0] == current[0] && gameVersionSupportedBy(formatVersion, StorylineFormatVersion)
 }
 
 func saveFormatSupportsProfiles(formatVersion string) bool {
@@ -345,10 +458,27 @@ func storyHasPresentationProfiles(story Storyline) bool {
 			return true
 		}
 		for _, entity := range location.Entities {
+			if entity.PickupEventID != "" {
+				return true
+			}
 			for _, itemUse := range entity.ItemUses {
 				if itemUse.EventID != "" {
 					return true
 				}
+			}
+		}
+	}
+	return false
+}
+
+func storyHasAcquisitionFeatures(story Storyline) bool {
+	if len(story.Events) > 0 {
+		return true
+	}
+	for _, location := range story.Locations {
+		for _, entity := range location.Entities {
+			if entity.PickupItem != "" || entity.PickupEventID != "" {
+				return true
 			}
 		}
 	}

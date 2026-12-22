@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testStory() Storyline {
@@ -50,6 +51,48 @@ func startTestGame(t *testing.T, engine *Engine) string {
 		t.Fatalf("GameVersion = %q, want 1.4.0", created.GameVersion)
 	}
 	return created.ID
+}
+
+func TestSessionTimestampsPersistAndLegacySavesUseFileTime(t *testing.T) {
+	saveDir := t.TempDir()
+	engine := NewEngine("1.4.0")
+	if err := engine.EnablePersistence(saveDir); err != nil {
+		t.Fatalf("EnablePersistence() error = %v", err)
+	}
+	gameID := startTestGame(t, engine)
+	started := engine.ListGames()[0]
+	if started.CreatedAt == "" || started.UpdatedAt != started.CreatedAt {
+		t.Fatalf("new game timestamps = %q/%q, want equal non-empty values", started.CreatedAt, started.UpdatedAt)
+	}
+
+	restarted := NewEngine("1.4.0")
+	if err := restarted.EnablePersistence(saveDir); err != nil {
+		t.Fatalf("EnablePersistence() after restart error = %v", err)
+	}
+	if got := restarted.ListGames()[0]; got.CreatedAt != started.CreatedAt || got.UpdatedAt != started.UpdatedAt {
+		t.Fatalf("restored timestamps = %q/%q, want %q/%q", got.CreatedAt, got.UpdatedAt, started.CreatedAt, started.UpdatedAt)
+	}
+
+	// Simulate a save written before timestamps existed.
+	instance, err := restarted.game(gameID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance.createdAt, instance.updatedAt = time.Time{}, time.Time{}
+	if err := restarted.writeGameSave(gameID); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(saveDir, gameID+".json"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	legacy := NewEngine("1.4.0")
+	if err := legacy.EnablePersistence(saveDir); err != nil {
+		t.Fatalf("EnablePersistence() legacy error = %v", err)
+	}
+	if got := legacy.ListGames()[0]; got.UpdatedAt != "2020-01-02T03:04:05Z" || got.CreatedAt != got.UpdatedAt {
+		t.Fatalf("legacy timestamps = %q/%q, want file modification time", got.CreatedAt, got.UpdatedAt)
+	}
 }
 
 func TestPersistenceRestoresAutosavedGame(t *testing.T) {
@@ -1009,10 +1052,30 @@ func TestImportSaveAcceptsOlderGameVersionAndRejectsFutureVersion(t *testing.T) 
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		t.Fatalf("unmarshal save: %v", err)
 	}
+	envelope.StoryFormatVersion = "1.0.0"
+	olderStoryFormatSave, err := marshalSave(envelope)
+	if err != nil {
+		t.Fatalf("marshal older-story-format save: %v", err)
+	}
+	if _, err := engine.ImportSave(olderStoryFormatSave); err != nil {
+		t.Fatalf("ImportSave(older supported story format) error = %v", err)
+	}
+
+	envelope.Payload.Story.Events = map[string]StoryEvent{"reward": {GrantItems: []string{"token"}}}
+	unsupportedFeatureSave, err := marshalSave(envelope)
+	if err != nil {
+		t.Fatalf("marshal save with unsupported story feature: %v", err)
+	}
+	if _, err := engine.ImportSave(unsupportedFeatureSave); !errors.Is(err, ErrSaveCorrupt) {
+		t.Fatalf("ImportSave(unsupported feature in older story format) error = %v, want ErrSaveCorrupt", err)
+	}
+
 	envelope.GameVersion = "1.3.0"
+	envelope.Payload.Story.Events = nil
 	for index := range envelope.Payload.Actions {
 		envelope.Payload.Actions[index].GameVersion = "1.3.0"
 	}
+	envelope.StoryFormatVersion = StorylineFormatVersion
 	olderVersionSave, err := marshalSave(envelope)
 	if err != nil {
 		t.Fatalf("marshal older-version save: %v", err)
@@ -1032,6 +1095,14 @@ func TestImportSaveAcceptsOlderGameVersionAndRejectsFutureVersion(t *testing.T) 
 	futureVersionSave := strings.Replace(string(data), `"game_version": "1.4.0"`, `"game_version": "1.5.0"`, 1)
 	if _, err := engine.ImportSave([]byte(futureVersionSave)); !errors.Is(err, ErrSaveIncompatible) {
 		t.Fatalf("ImportSave(future game version) error = %v, want ErrSaveIncompatible", err)
+	}
+	envelope.StoryFormatVersion = "1.2.0"
+	futureStoryFormatSave, err := marshalSave(envelope)
+	if err != nil {
+		t.Fatalf("marshal future-story-format save: %v", err)
+	}
+	if _, err := engine.ImportSave(futureStoryFormatSave); !errors.Is(err, ErrSaveIncompatible) {
+		t.Fatalf("ImportSave(future story format) error = %v, want ErrSaveIncompatible", err)
 	}
 	versionField := `"format_version": "` + SaveFormatVersion + `"`
 	duplicate := strings.Replace(string(data), versionField, versionField+`, "format_version": "`+SaveFormatVersion+`"`, 1)
@@ -1152,6 +1223,172 @@ func TestInteractTalkUseItemAndJournal(t *testing.T) {
 	rejected, err := engine.Talk(gameID, "lamp", "secret", VerbosityLow)
 	if err != nil || rejected.Status != ActionRejected || rejected.ReasonCode != "unknown_topic" || rejected.StateRevision != 2 {
 		t.Fatalf("Talk(unknown topic) = %#v, error = %v", rejected, err)
+	}
+}
+
+func TestTakeItemIsExplicitAndRemainsCollectedAfterConsumptionAndReload(t *testing.T) {
+	engine := NewEngine("1.4.0")
+	story := testStory()
+	location := story.Locations["hall"]
+	location.Entities[0].ItemUses = []ItemUse{{Item: "relic", Outcome: "The relic is absorbed by the lamp.", Consume: true}}
+	location.Entities = append(location.Entities, Entity{
+		ID: "relic", Name: "Brass relic", Visible: true, PickupItem: "relic", PickupEventID: "relic-found",
+	})
+	story.Locations["hall"] = location
+	story.Events = map[string]StoryEvent{"relic-found": {GrantItems: []string{"shard"}}}
+
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatalf("StartGame() error = %v", err)
+	}
+	gameID := started.ID
+	context, err := engine.GetGameContext(gameID)
+	if err != nil {
+		t.Fatalf("GetGameContext() error = %v", err)
+	}
+	if !context.Location.Entities[1].CanPickUp {
+		t.Fatal("visible pickup object was not marked available")
+	}
+
+	pickedUp, err := engine.TakeItem(gameID, "relic", VerbosityNormal)
+	if err != nil || pickedUp.Status != ActionApplied || pickedUp.StateRevision != 2 {
+		t.Fatalf("TakeItem() = %#v, error = %v", pickedUp, err)
+	}
+	context, err = engine.GetGameContext(gameID)
+	if err != nil {
+		t.Fatalf("GetGameContext() after pickup error = %v", err)
+	}
+	if context.Location.Entities[1].CanPickUp || len(context.Inventory) != 2 || context.Inventory[0] != "relic" || context.Inventory[1] != "shard" {
+		t.Fatalf("context after pickup = %#v, want unavailable object and relic plus event reward", context)
+	}
+
+	if used, err := engine.UseItem(gameID, "relic", "lamp", VerbosityNormal); err != nil || used.Status != ActionApplied {
+		t.Fatalf("UseItem() = %#v, error = %v", used, err)
+	}
+	repeated, err := engine.TakeItem(gameID, "relic", VerbosityNormal)
+	if err != nil || repeated.Status != ActionRejected || repeated.ReasonCode != "item_already_taken" {
+		t.Fatalf("TakeItem() after consuming item = %#v, error = %v", repeated, err)
+	}
+
+	save, err := engine.ExportSave(gameID)
+	if err != nil {
+		t.Fatalf("ExportSave() error = %v", err)
+	}
+	loaded, err := engine.ImportSave(save)
+	if err != nil {
+		t.Fatalf("ImportSave() error = %v", err)
+	}
+	context, err = engine.GetGameContext(loaded.ID)
+	if err != nil {
+		t.Fatalf("GetGameContext() after reload error = %v", err)
+	}
+	if context.Location.Entities[1].CanPickUp || len(context.Inventory) != 1 || context.Inventory[0] != "shard" {
+		t.Fatalf("context after reload = %#v, want collected object and remaining event reward", context)
+	}
+}
+
+func TestLocationEventGrantsItemsOnceIncludingAtGameStartAndAfterReload(t *testing.T) {
+	engine := NewEngine("1.4.0")
+	story := testStory()
+	hall := story.Locations["hall"]
+	hall.EventID = "first-arrival"
+	story.Locations["hall"] = hall
+	garden := story.Locations["garden"]
+	garden.EventID = "garden-arrival"
+	story.Locations["garden"] = garden
+	story.Events = map[string]StoryEvent{
+		"first-arrival":  {GrantItems: []string{"welcome-token"}},
+		"garden-arrival": {GrantItems: []string{"map-fragment"}},
+	}
+
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatalf("StartGame() error = %v", err)
+	}
+	context, err := engine.GetGameContext(started.ID)
+	if err != nil || len(context.Inventory) != 1 || context.Inventory[0] != "welcome-token" {
+		t.Fatalf("starting context inventory = %v, error = %v", context.Inventory, err)
+	}
+	for _, direction := range []string{"east", "west", "east"} {
+		if _, err := engine.Move(started.ID, direction, VerbosityNormal); err != nil {
+			t.Fatalf("Move(%q) error = %v", direction, err)
+		}
+	}
+	context, err = engine.GetGameContext(started.ID)
+	if err != nil || len(context.Inventory) != 2 || context.Inventory[1] != "map-fragment" {
+		t.Fatalf("inventory after repeated entry = %v, error = %v", context.Inventory, err)
+	}
+
+	save, err := engine.ExportSave(started.ID)
+	if err != nil {
+		t.Fatalf("ExportSave() error = %v", err)
+	}
+	loaded, err := engine.ImportSave(save)
+	if err != nil {
+		t.Fatalf("ImportSave() error = %v", err)
+	}
+	if _, err := engine.Move(loaded.ID, "west", VerbosityNormal); err != nil {
+		t.Fatalf("Move(west) after reload error = %v", err)
+	}
+	if _, err := engine.Move(loaded.ID, "east", VerbosityNormal); err != nil {
+		t.Fatalf("Move(east) after reload error = %v", err)
+	}
+	context, err = engine.GetGameContext(loaded.ID)
+	if err != nil || len(context.Inventory) != 2 {
+		t.Fatalf("inventory after reloading and re-entering = %v, error = %v", context.Inventory, err)
+	}
+}
+
+func TestSuccessfulItemUseEventGrantsOnlyOnce(t *testing.T) {
+	engine := NewEngine("1.4.0")
+	story := testStory()
+	story.Inventory = []string{"key"}
+	location := story.Locations["hall"]
+	location.Entities[0].ItemUses = []ItemUse{{Item: "key", Outcome: "The machine bursts.", EventID: "machine-bursts"}}
+	story.Locations["hall"] = location
+	story.Events = map[string]StoryEvent{"machine-bursts": {GrantItems: []string{"gear"}}}
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatalf("StartGame() error = %v", err)
+	}
+
+	first, err := engine.UseItem(started.ID, "key", "lamp", VerbosityNormal)
+	if err != nil || first.Status != ActionApplied || first.StateRevision != 2 {
+		t.Fatalf("first UseItem() = %#v, error = %v", first, err)
+	}
+	second, err := engine.UseItem(started.ID, "key", "lamp", VerbosityNormal)
+	if err != nil || second.Status != ActionApplied || second.StateRevision != 2 {
+		t.Fatalf("second UseItem() = %#v, error = %v", second, err)
+	}
+	context, err := engine.GetGameContext(started.ID)
+	if err != nil || len(context.Inventory) != 2 || context.Inventory[1] != "gear" {
+		t.Fatalf("inventory after repeated event = %v, error = %v", context.Inventory, err)
+	}
+}
+
+func TestValidateStoryRejectsUnavailablePickupsAndUntriggeredEventEffects(t *testing.T) {
+	story := testStory()
+	location := story.Locations["hall"]
+	location.Entities = append(location.Entities, Entity{
+		ID: "hidden-relic", Name: "Hidden relic", Visible: false, PickupItem: "relic",
+	})
+	story.Locations["hall"] = location
+	story.Events = map[string]StoryEvent{"unused-event": {GrantItems: []string{"token"}}}
+
+	err := ValidateStory(story)
+	if !errors.Is(err, ErrInvalidStory) {
+		t.Fatalf("ValidateStory() error = %v, want ErrInvalidStory", err)
+	}
+	var validationErr *StoryValidationError
+	if !errors.As(err, &validationErr) {
+		t.Fatalf("ValidateStory() error type = %T, want *StoryValidationError", err)
+	}
+	paths := make(map[string]bool, len(validationErr.Issues))
+	for _, issue := range validationErr.Issues {
+		paths[issue.Path] = true
+	}
+	if !paths[`story.locations["hall"].entities[2].pickup_item`] || !paths[`story.events["unused-event"]`] {
+		t.Fatalf("validation paths = %v, want hidden pickup and untriggered event errors", paths)
 	}
 }
 

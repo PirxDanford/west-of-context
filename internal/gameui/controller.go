@@ -27,6 +27,7 @@ type SceneImage struct {
 }
 
 type ConnectionStatus struct {
+	Port       int      `json:"port"`
 	Listening  bool     `json:"listening"`
 	LANEnabled bool     `json:"lanEnabled"`
 	LocalURL   string   `json:"localURL"`
@@ -39,6 +40,7 @@ type ConnectionActions struct {
 	CopySetup    func(useLAN bool) (string, error)
 	RotateToken  func() error
 	SetLANAccess func(enabled bool) error
+	SetPort      func(port int) error
 }
 
 type Controller struct {

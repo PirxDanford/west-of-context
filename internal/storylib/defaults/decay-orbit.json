@@ -1,0 +1,1563 @@
+{
+ "manifest": {
+  "format_version": "1.0.0",
+  "story_id": "5b0e7a3c-1d44-4c1e-9a53-7f2c8e6d4b10",
+  "story_version": "1.0.0",
+  "title": "Decay Orbit",
+  "language": "en",
+  "story_format_version": "1.1.0",
+  "minimum_game_version": "1.1.0",
+  "author": "West of Context",
+  "source": "Built-in storyline",
+  "attribution": "Original scenario for West of Context",
+  "license": "CC0-1.0"
+ },
+ "story": {
+  "id": "5b0e7a3c-1d44-4c1e-9a53-7f2c8e6d4b10",
+  "version": "1.0.0",
+  "title": "Decay Orbit",
+  "start_location": "m_hab",
+  "inventory": [
+   "headlamp"
+  ],
+  "journal": [
+   "Meridian Station lost an ammonia coolant line to a debris strike. Thermal control is failing, the CO2 scrubber bed is dead, and battery reserve is measured in hours, not days.",
+   "Kestrel Platform, an older station roughly 38 km ahead on almost the same orbit, still has a docked Argo-3 lifeboat. Three people must reach it: you, Commander Wieczorek (injured) and Specialist Raman.",
+   "Fact-check links in this story point to NASA, ESA, NOAA and Wikipedia. Orbital numbers are real physics, scaled to a fictional pair of stations."
+  ],
+  "quest_flags": {
+   "cmdr_stable": false,
+   "adapter_rigged": false,
+   "co2_stable": false,
+   "priya_ready": false,
+   "rendezvous_plan": false,
+   "suit_powered": false,
+   "prebreathed": false,
+   "leak_isolated": false,
+   "pelican_fueled": false,
+   "pelican_programmed": false,
+   "cmdr_loaded": false,
+   "phased": false,
+   "docked_kestrel": false,
+   "kestrel_power": false,
+   "air_clear": false,
+   "argo_powered": false,
+   "argo_ready": false,
+   "argo_hatch_open": false,
+   "deorbit_burn": false,
+   "chute_open": false,
+   "landed_safe": false
+  },
+  "character": {
+   "name": "Dr. Mara Lindqvist, flight engineer",
+   "attributes": {
+    "eva_hours": 41,
+    "piloting": 6,
+    "composure": 7
+   },
+   "status": [
+    "Mild CO2 headache",
+    "Sleep-deprived",
+    "Cold hands"
+   ]
+  },
+  "events": {
+   "m_hab.cmdr.splint": {
+    "grant_items": [
+     "argo_code_card"
+    ]
+   },
+   "m_lab.charger.spare_battery": {
+    "grant_items": [
+     "charged_battery"
+    ]
+   },
+   "m_ops.nav_console.tle_printout": {
+    "grant_items": [
+     "burn_card"
+    ]
+   },
+   "k_quarters.locker.locker_key": {
+    "grant_items": [
+     "argo_manual"
+    ]
+   }
+  },
+  "presentation_profiles": [
+   {
+    "id": "mission-log",
+    "label": "Mission Log",
+    "narration_intensity": "restrained",
+    "voice_style": "clipped, procedural",
+    "visual_style": "documentary NASA photography, hard light, true scale",
+    "author_guidance": "Be precise and procedural. Quote units. When a fact-check link is in the scene text, offer it to the player verbatim and never invent physics beyond what the scene states. SCENE IMAGES: aim for photorealistic ISS-style documentary imagery: cluttered handrails, velcro and cable bundles, harsh sun and deep shadow, Earth's thin blue limb, no invented hardware. Prefer a generated raster image (display_game_image, 16:9) over a simple SVG. No text or UI."
+   },
+   {
+    "id": "cinematic",
+    "label": "Cinematic",
+    "narration_intensity": "tense",
+    "voice_style": "measured",
+    "visual_style": "cinematic hard-SF, IMAX-grade orbital realism",
+    "author_guidance": "Convey silence, scale and urgency. Keep every technical claim consistent with the scene text and keep the fact-check links intact. SCENE IMAGES: cinematic wide frames with physically plausible lighting (single hard sun, earthshine fill), lens flare used sparingly, tiny crew against vast structures. Prefer a generated raster image (display_game_image, 16:9) over a simple SVG. No text or UI."
+   }
+  ],
+  "default_presentation_profile_id": "mission-log",
+  "allow_presentation_profile_selection": true,
+  "presentation_profile_transitions": [
+   {
+    "event_id": "enter-phasing-orbit",
+    "profile_id": "cinematic"
+   }
+  ],
+  "locations": {
+   "m_hab": {
+    "id": "m_hab",
+    "name": "Meridian Hab Node: Crew Quarters",
+    "description": "Four sleeping bags drift on their tethers like pale cocoons. A red CO2 annunciator pulses on the wall and the air tastes flat and sour. Emergency lighting paints everything amber. Aft of the bunks a galley locker holds water pouches. Through the hatch to starboard is the Central Node.",
+    "exits": {
+     "starboard": "m_node"
+    },
+    "entities": [
+     {
+      "id": "cmdr",
+      "name": "Commander Tomasz Wieczorek",
+      "visible": true,
+      "description": "Wieczorek floats in his sleeping bag, lips pressed white, left forearm bent at a wrong angle. He has the thousand-yard stare of someone who has been awake too long. You could ask about: injury, co2, mir, kestrel, soyuz11.",
+      "dialogue": [
+       {
+        "topic": "injury",
+        "response": "Hit the node hatch frame when the strike spun us. Forearm is cracked and I probably have a concussion. Don't let me sleep until the splint is on."
+       },
+       {
+        "topic": "co2",
+        "response": "Headache, drowsiness, bad decisions. Apollo 13 crew survived by adapting scrubber canisters with duct tape and suit hoses. Fact check: https://en.wikipedia.org/wiki/Apollo_13 and https://en.wikipedia.org/wiki/Hypercapnia."
+       },
+       {
+        "topic": "mir",
+        "response": "Mir had a fire in 1997 from a solid-fuel oxygen candle, and the crew nearly lost the station. We are not the first crew to be in trouble in orbit. Fact check: https://en.wikipedia.org/wiki/Mir and https://en.wikipedia.org/wiki/Oxygen_candle."
+       },
+       {
+        "topic": "kestrel",
+        "response": "Kestrel is older than I am. Its Argo-3 lifeboat should still be berthed there, a Soyuz-class capsule. Ground cleared it as flight-ready eight months ago. Fact check: https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       },
+       {
+        "topic": "soyuz11",
+        "response": "Soyuz 11, 1971. The crew died because a valve opened during descent and they were not wearing pressure suits. Wear your suit. Fact check: https://en.wikipedia.org/wiki/Soyuz_11."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "splint",
+        "outcome": "You immobilise the forearm with the splint and an elastic bandage. Wieczorek exhales, and presses a laminated code card into your hand: the Argo-3 hatch activation code, written in grease pencil. 'Keep it dry. Do not lose it.'",
+        "journal_fact": "Commander Wieczorek is splinted and conscious. You have the Argo-3 code card.",
+        "quest_flag": "cmdr_stable",
+        "event_id": "m_hab.cmdr.splint"
+       }
+      ]
+     },
+     {
+      "id": "galley",
+      "name": "Galley locker",
+      "visible": true,
+      "description": "Rehydratable meals, a hot-water port, drink pouches. A faded sticker says WATER IS LIFE. The water pouches are cold but intact. You could ask about: water, food.",
+      "dialogue": [
+       {
+        "topic": "water",
+        "response": "Station water comes from humidity condensate and urine distillate, recycled continuously. A shortfall is survivable for days; heat and CO2 are not. Fact check: https://en.wikipedia.org/wiki/Life-support_system."
+       },
+       {
+        "topic": "food",
+        "response": "Space food is thermostabilised, rehydrated or irradiated, designed to avoid crumbs that float into equipment. Fact check: https://en.wikipedia.org/wiki/Space_food."
+       }
+      ]
+     },
+     {
+      "id": "water_pouch",
+      "name": "Electrolyte pouch",
+      "visible": true,
+      "description": "A foil pouch of salty rehydration drink. Raman has not drunk in hours.",
+      "pickup_item": "water_pouch"
+     },
+     {
+      "id": "medkit",
+      "name": "Medical kit",
+      "visible": true,
+      "description": "A red crash kit lashed to the wall. Inside: gauze, tape, a rigid aluminium splint.",
+      "pickup_item": "splint"
+     },
+     {
+      "id": "bunk",
+      "name": "Your sleeping bag",
+      "visible": true,
+      "description": "Your bag drifts by the wall. Taped inside is a spare roll of silver duct tape. On the wall beside it, a tablet clipped to velcro shows a looped status banner. You could ask about: sleep, radiation.",
+      "pickup_item": "duct_tape",
+      "dialogue": [
+       {
+        "topic": "sleep",
+        "response": "Sleep in orbit is fragmented by 16 sunrises a day and by cosmic ray flashes in the retina. Fact check: https://en.wikipedia.org/wiki/Sleep_in_space."
+       },
+       {
+        "topic": "radiation",
+        "response": "Radiation dose is steady rather than dramatic, apart from belt and solar-event passes. Fact check: https://en.wikipedia.org/wiki/Spaceflight_radiation_carcinogenesis."
+       }
+      ]
+     },
+     {
+      "id": "annunciator",
+      "name": "CO2 annunciator",
+      "visible": true,
+      "description": "Red. Reading: elevated. A quick check says the CO2 removal bed has failed. You could ask about: symptoms, removal.",
+      "dialogue": [
+       {
+        "topic": "symptoms",
+        "response": "Early CO2 exposure causes headache and breathlessness; severe exposure causes confusion and loss of consciousness. Fact check: https://en.wikipedia.org/wiki/Carbon_dioxide_poisoning."
+       },
+       {
+        "topic": "removal",
+        "response": "Station scrubbers pull CO2 from cabin air by sorbent beds, not by plants. One ISS design cycles zeolite beds; lithium hydroxide canisters absorb it in single use. Fact check: https://en.wikipedia.org/wiki/Carbon_dioxide_scrubber and https://en.wikipedia.org/wiki/Lithium_hydroxide."
+       }
+      ]
+     }
+    ]
+   },
+   "m_node": {
+    "id": "m_node",
+    "name": "Central Node",
+    "description": "A six-port junction, hatches radiating in every direction, handrails worn pale by thousands of gloves. Fore leads to the laboratory, port to the hab, starboard to the life-support bay, dorsal to the cupola, ventral to the stowage module, and aft down a long tunnel to the docking port. The fans are quieter than they should be.",
+    "exits": {
+     "port": "m_hab",
+     "starboard": "m_eclss",
+     "fore": "m_lab",
+     "dorsal": "m_cupola",
+     "ventral": "m_cargo",
+     "aft": "m_dock"
+    },
+    "entities": [
+     {
+      "id": "handrails",
+      "name": "Handrails and tether points",
+      "visible": true,
+      "description": "Metal rails with Velcro patches. You move by pushing with fingertips and gliding. Orientation is a choice here, not a fact. You could ask about: microgravity, fluid, nausea.",
+      "dialogue": [
+       {
+        "topic": "microgravity",
+        "response": "Microgravity is free fall: station and crew fall around the Earth together, which is why nothing feels heavy. Fact check: https://en.wikipedia.org/wiki/Orbital_spaceflight."
+       },
+       {
+        "topic": "fluid",
+        "response": "Body fluids shift toward the head, causing puffy faces and nasal congestion. Fact check: https://en.wikipedia.org/wiki/Fluid_shift."
+       },
+       {
+        "topic": "nausea",
+        "response": "Space adaptation syndrome affects roughly half of astronauts early in flight. Fact check: https://en.wikipedia.org/wiki/Space_adaptation_syndrome."
+       }
+      ]
+     },
+     {
+      "id": "hatch_plate",
+      "name": "Station placard",
+      "visible": true,
+      "description": "A brass plaque: MERIDIAN STATION, 33rd EXPEDITION CREW. Below it, a laminated map showing the module layout and a hand-drawn arrow reading KESTREL, 38 km, 12 O'CLOCK. You could ask about: layout, history.",
+      "dialogue": [
+       {
+        "topic": "layout",
+        "response": "Modern stations are built from modules joined by Common Berthing Mechanisms and docking ports. Fact check: https://en.wikipedia.org/wiki/Common_Berthing_Mechanism and https://en.wikipedia.org/wiki/International_Space_Station."
+       },
+       {
+        "topic": "history",
+        "response": "The first crewed station, Salyut 1, flew in 1971; Skylab followed, then Mir, then ISS. Fact check: https://en.wikipedia.org/wiki/Space_station and https://en.wikipedia.org/wiki/Skylab."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "aft": [
+      "leak_isolated"
+     ]
+    }
+   },
+   "m_eclss": {
+    "id": "m_eclss",
+    "name": "ECLSS Rack Bay",
+    "description": "Racks of life-support hardware, each with a hand-lettered label. The carbon dioxide removal bed has gone dark and cold. A fan duct hangs open beside it, its round filter socket empty. A water-recovery unit gurgles unevenly.",
+    "exits": {
+     "port": "m_node"
+    },
+    "entities": [
+     {
+      "id": "cdra_bed",
+      "name": "Dead CO2 removal bed",
+      "visible": true,
+      "description": "The CDRA-type removal bed's heater is cold and its fans are stuck. It cannot be restarted in the time that remains. You could ask about: bed, spare.",
+      "dialogue": [
+       {
+        "topic": "bed",
+        "response": "Sorbent beds adsorb CO2, then are heated in vacuum to release it. Without heater power the bed is dead weight. Fact check: https://en.wikipedia.org/wiki/Carbon_dioxide_scrubber."
+       },
+       {
+        "topic": "spare",
+        "response": "Emergency backup is a lithium hydroxide canister fitted into a fan duct. The Apollo 13 crew did exactly that. Fact check: https://en.wikipedia.org/wiki/Apollo_13."
+       }
+      ]
+     },
+     {
+      "id": "fan_duct",
+      "name": "Open fan duct",
+      "visible": true,
+      "description": "A round duct socket whose filter was removed. The canister you need is square-bodied and the duct is round. You will have to bridge the gap with a suit hose and tape. You could ask about: adapter.",
+      "dialogue": [
+       {
+        "topic": "adapter",
+        "response": "Mismatched canister and receptacle was exactly the Apollo 13 problem. Improvised with hoses and duct tape. Fact check: https://en.wikipedia.org/wiki/Apollo_13."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "suit_hose",
+        "outcome": "You push the suit hose into the duct socket and wrap the seam with duct tape. It is ugly, but it is gas-tight.",
+        "journal_fact": "A hose-and-tape adapter fits the duct socket.",
+        "quest_flag": "adapter_rigged"
+       },
+       {
+        "item": "lioh_canister",
+        "outcome": "You thread the LiOH canister into the adapter, power the fan on a manual breaker, and the air starts moving through it. The annunciator turns amber, then green.",
+        "consume": true,
+        "journal_fact": "The CO2 level is dropping. Your head begins to clear.",
+        "quest_flag": "co2_stable",
+        "required_quest_flags": [
+         "adapter_rigged"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "o2_mask",
+      "name": "Emergency oxygen mask",
+      "visible": true,
+      "description": "A full-face mask on a bracket, for prebreathing before EVA. You could ask about: prebreathe.",
+      "pickup_item": "o2_mask",
+      "dialogue": [
+       {
+        "topic": "prebreathe",
+        "response": "Suits run at about a third of cabin pressure; to avoid decompression sickness, astronauts breathe pure oxygen first to flush nitrogen from tissue. Fact check: https://en.wikipedia.org/wiki/Decompression_sickness."
+       }
+      ]
+     },
+     {
+      "id": "wrs",
+      "name": "Water recovery unit",
+      "visible": true,
+      "description": "The unit gurgles, then settles. It recovers water from humidity and from urine distillate. You could ask about: recycling.",
+      "dialogue": [
+       {
+        "topic": "recycling",
+        "response": "Recycled water is a pillar of long-duration stations. Electrolysis turns water into oxygen; the Sabatier reaction recovers water from exhaled CO2. Fact check: https://en.wikipedia.org/wiki/Electrolysis_of_water, https://en.wikipedia.org/wiki/Sabatier_reaction, https://en.wikipedia.org/wiki/Elektron_(ISS)."
+       }
+      ]
+     }
+    ]
+   },
+   "m_lab": {
+    "id": "m_lab",
+    "name": "Hypatia Laboratory",
+    "description": "Experiment racks, a glovebox, a gas chromatograph, and a battery charging rack glowing a dim green. Handwritten sticky notes are stuck everywhere. A hatch in the dorsal wall leads up to Operations.",
+    "exits": {
+     "aft": "m_node",
+     "dorsal": "m_ops"
+    },
+    "entities": [
+     {
+      "id": "charger",
+      "name": "Battery charging rack",
+      "visible": true,
+      "description": "The rack has a green LED and a slot for a battery. It runs on the last of the power bus. You could ask about: lithium.",
+      "dialogue": [
+       {
+        "topic": "lithium",
+        "response": "Lithium-ion packs power suits and tools but can fail violently if shorted or overheated. Fact check: https://en.wikipedia.org/wiki/Lithium-ion_battery and https://en.wikipedia.org/wiki/Thermal_runaway."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "spare_battery",
+        "outcome": "You slot the spare battery into the charger and the LED turns from red to amber to green after an anxious wait.",
+        "consume": true,
+        "journal_fact": "The suit battery is charged.",
+        "event_id": "m_lab.charger.spare_battery"
+       }
+      ]
+     },
+     {
+      "id": "glovebox",
+      "name": "Glovebox with fire experiment",
+      "visible": true,
+      "description": "A sealed box with a small candle experiment. The flame inside is a perfect blue sphere with no convective plume. You could ask about: flame.",
+      "dialogue": [
+       {
+        "topic": "flame",
+        "response": "In microgravity, flames form spheres because hot gas does not rise; they burn cooler and may be harder to detect. Fact check: https://en.wikipedia.org/wiki/Mir for fire history; NASA fire-safety research is described at https://www.nasa.gov/international-space-station/."
+       }
+      ]
+     },
+     {
+      "id": "gas_sensor",
+      "name": "Handheld gas sensor",
+      "visible": true,
+      "description": "A rugged yellow sensor with a trailing probe. Reads CO2, ammonia, CO, O2, hydrazine vapour. You could ask about: ammonia.",
+      "pickup_item": "gas_sensor",
+      "dialogue": [
+       {
+        "topic": "ammonia",
+        "response": "Ammonia is toxic and corrosive to eyes, skin and lungs; it is used in the external thermal loops of the US segment. Fact check: https://en.wikipedia.org/wiki/External_Active_Thermal_Control_System."
+       }
+      ]
+     },
+     {
+      "id": "chromatograph",
+      "name": "Gas chromatograph",
+      "visible": true,
+      "description": "Standing data from yesterday shows trace hydrazine and ammonia in the cabin, as expected from a station with propellant and coolant. You could ask about: hydrazine.",
+      "dialogue": [
+       {
+        "topic": "hydrazine",
+        "response": "Hydrazine is a monopropellant that decomposes on a catalyst; it is toxic and used in many small thrusters. Fact check: https://en.wikipedia.org/wiki/Hydrazine and https://en.wikipedia.org/wiki/Hypergolic_propellant."
+       }
+      ]
+     }
+    ]
+   },
+   "m_ops": {
+    "id": "m_ops",
+    "name": "Operations Deck",
+    "description": "Three laptops, a ground-link radio, a nav console and a laser printer fixed to the wall. Specialist Priya Raman is strapped to a seat with a cold compress across her forehead, steadying herself on the console frame. The windows frame blue Earth and black sky.",
+    "exits": {
+     "ventral": "m_lab"
+    },
+    "entities": [
+     {
+      "id": "priya",
+      "name": "Specialist Priya Raman",
+      "visible": true,
+      "description": "Raman has bloodshot eyes and a steady voice. She keeps one hand on the console and one on a tether. You could ask about: status, ground, plan, drag.",
+      "dialogue": [
+       {
+        "topic": "status",
+        "response": "Thermal loop A is gone. Loop B is warm. The station will keep a dead cold in the shade side in about nine hours."
+       },
+       {
+        "topic": "ground",
+        "response": "Ground is on TDRS relays with gaps in coverage. They confirm Kestrel's lifeboat on the manifest but cannot say its condition. Fact check: https://en.wikipedia.org/wiki/Tracking_and_Data_Relay_Satellite."
+       },
+       {
+        "topic": "plan",
+        "response": "Pelican can reach Kestrel on a phasing orbit. Print the burn card from the printer, load it into the Pelican's computer, fuel it, and we go."
+       },
+       {
+        "topic": "drag",
+        "response": "At solar maximum the thin upper atmosphere swells and drag rises. Stations lose a couple of kilometres a month and need regular reboosts. Fact check: https://en.wikipedia.org/wiki/Atmospheric_drag, https://en.wikipedia.org/wiki/Solar_cycle and https://en.wikipedia.org/wiki/Orbital_decay."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "water_pouch",
+        "outcome": "Raman drains the pouch, breathes out, and some colour returns to her face. 'Okay. Okay. I can travel.'",
+        "consume": true,
+        "journal_fact": "Specialist Raman is fit to travel.",
+        "quest_flag": "priya_ready"
+       }
+      ]
+     },
+     {
+      "id": "printer",
+      "name": "Laser printer",
+      "visible": true,
+      "description": "Paper is a fossil but it works without power if you hand-crank the drum. A tray holds the last printed orbit state vector. You could ask about: tle.",
+      "pickup_item": "tle_printout",
+      "dialogue": [
+       {
+        "topic": "tle",
+        "response": "Orbital elements are shared as two-line element sets or state vectors. Fact check: https://en.wikipedia.org/wiki/Two-line_element_set."
+       }
+      ]
+     },
+     {
+      "id": "nav_console",
+      "name": "Navigation console",
+      "visible": true,
+      "description": "The screen shows Meridian and Kestrel as bright dots. A caption says: SEPARATION 38.2 KM, KESTREL AHEAD, ALTITUDE DIFFERENCE 0.4 KM. You could ask about: phasing, paradox, deltav, vis_viva, plane.",
+      "dialogue": [
+       {
+        "topic": "phasing",
+        "response": "To catch something ahead on the same orbit, you drop to a lower, faster orbit. Lowering by about 2 km shortens the period by roughly 2.5 seconds and gains around 19 km per orbit; the catch-up takes about two orbits. Fact check: https://en.wikipedia.org/wiki/Orbital_rendezvous, https://en.wikipedia.org/wiki/Orbital_period and https://en.wikipedia.org/wiki/Hohmann_transfer_orbit."
+       },
+       {
+        "topic": "paradox",
+        "response": "Counter-intuitively, burning forward to catch up pushes you into a higher, slower orbit. You catch up by dropping. Fact check: https://en.wikipedia.org/wiki/Orbital_maneuver."
+       },
+       {
+        "topic": "deltav",
+        "response": "The phasing burns need only about a metre per second each. The expensive manoeuvre is the deorbit burn, on the order of a hundred metres per second. Fact check: https://en.wikipedia.org/wiki/Delta-v and https://en.wikipedia.org/wiki/Tsiolkovsky_rocket_equation."
+       },
+       {
+        "topic": "vis_viva",
+        "response": "Orbital speed at a given radius comes from the vis-viva equation. Fact check: https://en.wikipedia.org/wiki/Vis-viva_equation."
+       },
+       {
+        "topic": "plane",
+        "response": "Kestrel's inclination differs by a negligible fraction; a plane change would be prohibitively expensive. Fact check: https://en.wikipedia.org/wiki/Plane_change and https://en.wikipedia.org/wiki/Orbital_inclination."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "tle_printout",
+        "outcome": "You read the figures aloud and verify them against Raman's. The solution is stable: a two-orbit phasing burn, rendezvous at 150 m, manual dock. Raman prints the burn card.",
+        "journal_fact": "Rendezvous plan computed. You hold the burn card.",
+        "quest_flag": "rendezvous_plan",
+        "required_quest_flags": [
+         "co2_stable"
+        ],
+        "event_id": "m_ops.nav_console.tle_printout"
+       }
+      ]
+     },
+     {
+      "id": "radio",
+      "name": "Ground link radio",
+      "visible": true,
+      "description": "A crackling handset. TDRS relay coverage gives you ground for forty minutes in every ninety. You could ask about: delay, weather, saa.",
+      "dialogue": [
+       {
+        "topic": "delay",
+        "response": "Ground sounds close because TDRS are in geostationary orbit, but the signal still takes a quarter of a second. Fact check: https://en.wikipedia.org/wiki/Tracking_and_Data_Relay_Satellite."
+       },
+       {
+        "topic": "weather",
+        "response": "Space weather affects radio and electronics. Check the Space Weather Prediction Center at https://www.swpc.noaa.gov/ and https://en.wikipedia.org/wiki/Space_weather."
+       },
+       {
+        "topic": "saa",
+        "response": "The South Atlantic Anomaly lets energetic particles dip low; computers there often reboot from single-event upsets. Fact check: https://en.wikipedia.org/wiki/South_Atlantic_Anomaly."
+       }
+      ]
+     },
+     {
+      "id": "cmg_panel",
+      "name": "Attitude control panel",
+      "visible": true,
+      "description": "Control moment gyroscopes spin at thousands of rpm to steer the station. Two are saturated; one is offline. You could ask about: cmg, attitude.",
+      "dialogue": [
+       {
+        "topic": "cmg",
+        "response": "CMGs steer large stations without propellant; reaction wheels are the small-satellite cousin. Fact check: https://en.wikipedia.org/wiki/Control_moment_gyroscope and https://en.wikipedia.org/wiki/Reaction_wheel."
+       },
+       {
+        "topic": "attitude",
+        "response": "Attitude control keeps solar arrays facing the Sun and radiators edge-on. Fact check: https://en.wikipedia.org/wiki/Attitude_control and https://en.wikipedia.org/wiki/Star_tracker."
+       }
+      ]
+     }
+    ]
+   },
+   "m_cupola": {
+    "id": "m_cupola",
+    "name": "Cupola",
+    "description": "Seven windows bulge from the hull. Below: the curve of the planet, a thin glowing line of atmosphere, and lightning flickering in a storm over an ocean. Ahead, very small and very bright, is a reflective dot that is Kestrel Platform.",
+    "exits": {
+     "ventral": "m_node"
+    },
+    "entities": [
+     {
+      "id": "windows",
+      "name": "Cupola windows",
+      "visible": true,
+      "description": "The Earth slides past in 45 minutes of day and 45 of night. Kestrel hangs ahead. You could ask about: cupola, debris, karman.",
+      "dialogue": [
+       {
+        "topic": "cupola",
+        "response": "The ISS Cupola has seven windows and was built to operate the robot arm. Fact check: https://en.wikipedia.org/wiki/Cupola_(ISS_module) and https://en.wikipedia.org/wiki/Canadarm2."
+       },
+       {
+        "topic": "debris",
+        "response": "Debris is the reason you wear a Whipple shield over your hull. Millimetre fragments at 10 km/s carry rifle-bullet energy. Fact check: https://en.wikipedia.org/wiki/Space_debris, https://en.wikipedia.org/wiki/Micrometeoroid and https://en.wikipedia.org/wiki/Kessler_syndrome. NASA tracks it at https://orbitaldebris.jsc.nasa.gov/."
+       },
+       {
+        "topic": "karman",
+        "response": "Space starts at 100 km by convention, but at 400 km there is still enough air to drag you down. Fact check: https://en.wikipedia.org/wiki/Kármán_line."
+       }
+      ]
+     },
+     {
+      "id": "kestrel",
+      "name": "Kestrel Platform (distant)",
+      "visible": true,
+      "description": "A tiny glint with two dark solar arrays. It slowly slides sideways in your field of view as both stations fly their orbits. You could ask about: visible.",
+      "dialogue": [
+       {
+        "topic": "visible",
+        "response": "Space stations are visible to the naked eye from the ground because their panels reflect sunlight; ISS can be as bright as Venus. Fact check: https://www.nasa.gov/international-space-station/."
+       }
+      ]
+     }
+    ]
+   },
+   "m_cargo": {
+    "id": "m_cargo",
+    "name": "Stowage Module: The Attic",
+    "description": "Cargo transfer bags, foam-lined lockers and bolted crates. Everything is labelled, secured and slightly out of place after the strike. A hatch on the starboard side leads to the airlock.",
+    "exits": {
+     "dorsal": "m_node",
+     "starboard": "m_air"
+    },
+    "entities": [
+     {
+      "id": "lioh_locker",
+      "name": "Locker: LiOH canisters",
+      "visible": true,
+      "description": "A locker with square-bodied lithium hydroxide canisters marked CAUTION - CAUSTIC. You could ask about: lioh.",
+      "pickup_item": "lioh_canister",
+      "dialogue": [
+       {
+        "topic": "lioh",
+        "response": "Lithium hydroxide absorbs CO2 to form lithium carbonate and water. Single-use, but simple. Fact check: https://en.wikipedia.org/wiki/Lithium_hydroxide."
+       }
+      ]
+     },
+     {
+      "id": "hose_bag",
+      "name": "Spare suit hoses",
+      "visible": true,
+      "description": "A bag of flexible suit ventilation hoses.",
+      "pickup_item": "suit_hose"
+     },
+     {
+      "id": "battery_locker",
+      "name": "Battery locker",
+      "visible": true,
+      "description": "A rack of spare tool and suit batteries. One is freshly flagged: SPARE - UNCHARGED.",
+      "pickup_item": "spare_battery"
+     },
+     {
+      "id": "clamp_box",
+      "name": "Repair kit: clamp and patch",
+      "visible": true,
+      "description": "A foam case containing a saddle clamp, a rubber patch and a torque wrench rated for gloved hands.",
+      "pickup_item": "clamp_kit"
+     },
+     {
+      "id": "hose_reel",
+      "name": "Propellant transfer hose",
+      "visible": true,
+      "description": "A short stainless hose with quick disconnects and a bright warning tag: HYDRAZINE - TOXIC - GLOVES. You could ask about: handling.",
+      "pickup_item": "prop_hose",
+      "dialogue": [
+       {
+        "topic": "handling",
+        "response": "Hydrazine requires vapour-tight transfer lines, gloves and breathing protection. Fact check: https://en.wikipedia.org/wiki/Hydrazine."
+       }
+      ]
+     },
+     {
+      "id": "crew_bag",
+      "name": "Crew transfer bag",
+      "visible": true,
+      "description": "A padded transfer bag with straps, for an injured crew member in free fall.",
+      "pickup_item": "transfer_bag"
+     },
+     {
+      "id": "fuse_box",
+      "name": "Fuse and breaker kit",
+      "visible": true,
+      "description": "Spare circuit breakers, fuses, solder and crimp tools. You could ask about: power.",
+      "pickup_item": "fuse_kit",
+      "dialogue": [
+       {
+        "topic": "power",
+        "response": "Station power comes from solar arrays and batteries; each orbit alternates 45 minutes of sunlight and 45 minutes of shadow. Fact check: https://en.wikipedia.org/wiki/International_Space_Station."
+       }
+      ]
+     }
+    ]
+   },
+   "m_air": {
+    "id": "m_air",
+    "name": "Joint Airlock",
+    "description": "An equipment lock with two suits on the wall, a prebreathe station with oxygen masks, and the outer hatch with its small round window. A placard warns: AMMONIA CONTAMINATION CHECK MANDATORY AFTER EVA.",
+    "exits": {
+     "port": "m_cargo",
+     "out": "m_truss"
+    },
+    "entities": [
+     {
+      "id": "emu",
+      "name": "EMU suit",
+      "visible": true,
+      "description": "A hard-upper-torso suit hung on the wall. Its battery bay is empty and a small tag says: NEEDS CHARGED BATTERY. You could ask about: suit, vacuum.",
+      "dialogue": [
+       {
+        "topic": "suit",
+        "response": "EMUs have a primary life-support backpack, cooling garment and Kevlar-lined layers. Fact check: https://en.wikipedia.org/wiki/Extravehicular_Mobility_Unit and https://en.wikipedia.org/wiki/Space_suit."
+       },
+       {
+        "topic": "vacuum",
+        "response": "A person exposed to vacuum has about ten seconds of useful consciousness. Fact check: https://en.wikipedia.org/wiki/Time_of_useful_consciousness and https://en.wikipedia.org/wiki/Ebullism."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "charged_battery",
+        "outcome": "You seat the charged battery in the suit's backpack. Displays blink alive: O2 100%, battery 100%, water 100%.",
+        "consume": true,
+        "journal_fact": "The EMU is powered and verified.",
+        "quest_flag": "suit_powered"
+       }
+      ]
+     },
+     {
+      "id": "prebreathe",
+      "name": "Prebreathe station",
+      "visible": true,
+      "description": "A mask on a bracket with a hose to the oxygen supply. You could ask about: dcs.",
+      "dialogue": [
+       {
+        "topic": "dcs",
+        "response": "Nitrogen bubbles in tissue cause the bends. Prebreathe removes it before low-pressure suit exposure. Fact check: https://en.wikipedia.org/wiki/Decompression_sickness."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "o2_mask",
+        "outcome": "You breathe pure oxygen for forty-five minutes by the station clock while you review the repair procedure. The nitrogen washes out of your tissues.",
+        "journal_fact": "You have completed prebreathe.",
+        "quest_flag": "prebreathed"
+       }
+      ]
+     },
+     {
+      "id": "outer_hatch",
+      "name": "Outer hatch",
+      "visible": true,
+      "description": "A circular hatch with a round window and an ammonia warning placard. You could ask about: eva, nitrogen.",
+      "dialogue": [
+       {
+        "topic": "eva",
+        "response": "Spacewalks are carefully planned; one misjudged movement can send you drifting. Tethers are always used. Fact check: https://en.wikipedia.org/wiki/Extravehicular_activity."
+       },
+       {
+        "topic": "nitrogen",
+        "response": "ISS spacewalkers prebreathe and use a staged pressure approach. Fact check: https://en.wikipedia.org/wiki/Decompression_sickness."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "out": [
+      "suit_powered",
+      "prebreathed"
+     ]
+    }
+   },
+   "m_truss": {
+    "id": "m_truss",
+    "name": "Port Truss: EVA Worksite",
+    "description": "You hold on to a handrail with both hands while the planet slides past at 7.7 km a second. Ahead along the truss a silver line of ammonia vapour streams from a torn coolant line, turning to glittering ice crystals that drift away in a slow spiral.",
+    "exits": {
+     "in": "m_air",
+     "fore": "m_pump"
+    },
+    "entities": [
+     {
+      "id": "ammonia_stream",
+      "name": "Ammonia vapour stream",
+      "visible": true,
+      "description": "A glittering jet leaking from the torn coolant line. Keep upwind of it. The vapour is cold, toxic and turns to ice crystals. You could ask about: crystals, thermal, insulation.",
+      "dialogue": [
+       {
+        "topic": "crystals",
+        "response": "Ammonia ice crystals can contaminate suits. Crews must bake out in sunlight and the airlock before re-entering. Fact check: https://en.wikipedia.org/wiki/External_Active_Thermal_Control_System and https://en.wikipedia.org/wiki/Spacecraft_thermal_control."
+       },
+       {
+        "topic": "thermal",
+        "response": "The external loop uses ammonia as a coolant because of its heat capacity and low freezing point. Radiators then reject heat to space. Fact check: https://en.wikipedia.org/wiki/External_Active_Thermal_Control_System and https://en.wikipedia.org/wiki/Heat_pipe."
+       },
+       {
+        "topic": "insulation",
+        "response": "Multi-layer insulation blankets protect external equipment from radiation. Fact check: https://en.wikipedia.org/wiki/Multi-layer_insulation."
+       }
+      ]
+     }
+    ]
+   },
+   "m_pump": {
+    "id": "m_pump",
+    "name": "Thermal Loop Pump Module",
+    "description": "A box of valves and quick disconnects bolted to the truss. Frost has formed along the ruptured line. The isolation valve sits just under a torn foil blanket.",
+    "exits": {
+     "aft": "m_truss"
+    },
+    "entities": [
+     {
+      "id": "ammonia_line",
+      "name": "Ruptured coolant line",
+      "visible": true,
+      "description": "A shiny stainless line peeled open by a micrometeoroid strike. An isolation valve sits two metres downstream. You could ask about: strike.",
+      "dialogue": [
+       {
+        "topic": "strike",
+        "response": "Impact velocities in orbit average over 10 km/s relative to debris. Fact check: https://en.wikipedia.org/wiki/Micrometeoroid and https://en.wikipedia.org/wiki/Space_debris."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "clamp_kit",
+        "outcome": "You close the isolation valve, seat the saddle clamp over the rupture and torque it with the wrench. The ammonia stream thins to a mist, then stops. Loop B is safe and the aft ports regain power.",
+        "consume": true,
+        "journal_fact": "The ammonia leak is isolated. The aft docking port has power again.",
+        "quest_flag": "leak_isolated",
+        "check": {
+         "rule_id": "m_pump.ammonia_line.clamp_kit",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 7,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The clamp slips off the cold, frosted line. You brace your boots and try again."
+       }
+      ]
+     }
+    ]
+   },
+   "m_dock": {
+    "id": "m_dock",
+    "name": "Aft Docking Port",
+    "description": "The long aft tunnel ends in a ring of docking latches. Berthed against it is the Pelican, an uncrewed cargo vehicle fitted with a small crew module, a hydrazine thruster pack and a docking camera. Its status LEDs are amber.",
+    "exits": {
+     "fore": "m_node",
+     "aft": "t_cabin"
+    },
+    "entities": [
+     {
+      "id": "pelican_tank",
+      "name": "Pelican propellant fill port",
+      "visible": true,
+      "description": "A capped port marked HYDRAZINE FILL. The tank gauge reads 14%. You could ask about: tsiolkovsky, storable.",
+      "dialogue": [
+       {
+        "topic": "tsiolkovsky",
+        "response": "Delta-v depends on exhaust velocity and the mass ratio. For monopropellant hydrazine, Isp is about 220 s; bipropellants reach about 320 s. Fact check: https://en.wikipedia.org/wiki/Tsiolkovsky_rocket_equation, https://en.wikipedia.org/wiki/Specific_impulse and https://en.wikipedia.org/wiki/Rocket_propellant."
+       },
+       {
+        "topic": "storable",
+        "response": "Hydrazine and NTO/MMH are storable, so they stay liquid for years at ordinary temperatures. Fact check: https://en.wikipedia.org/wiki/Hypergolic_propellant and https://en.wikipedia.org/wiki/Nitrogen_tetroxide."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "prop_hose",
+        "outcome": "You connect the transfer hose to the fill port and a reserve tank on the aft truss. The gauge crawls to 100%.",
+        "journal_fact": "Pelican is fuelled.",
+        "quest_flag": "pelican_fueled",
+        "required_quest_flags": [
+         "leak_isolated"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "pelican_gnc",
+      "name": "Pelican guidance computer",
+      "visible": true,
+      "description": "A simple computer with a ruggedised keypad. You could ask about: gnc, docking.",
+      "dialogue": [
+       {
+        "topic": "gnc",
+        "response": "Navigation uses star trackers, GPS-like relative sensors and inertial units. Fact check: https://en.wikipedia.org/wiki/Star_tracker and https://en.wikipedia.org/wiki/Inertial_navigation_system."
+       },
+       {
+        "topic": "docking",
+        "response": "Docking is done with a probe-and-drogue or a berthing mechanism. Fact check: https://en.wikipedia.org/wiki/Docking_and_berthing_of_spacecraft."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "burn_card",
+        "outcome": "You enter the burn card values: two phasing burns of about 1.1 m/s each. The display shows a clean green timeline.",
+        "journal_fact": "Pelican is programmed for the phasing burn.",
+        "quest_flag": "pelican_programmed",
+        "required_quest_flags": [
+         "pelican_fueled"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "dock_hatch",
+      "name": "Pelican crew hatch",
+      "visible": true,
+      "description": "A hatch to the Pelican's pressurised crew module, a cramped three-seat cabin. You could ask about: cygnus.",
+      "dialogue": [
+       {
+        "topic": "cygnus",
+        "response": "Pelican is modelled on cargo vehicles like Cygnus, which have berthed to the ISS. Fact check: https://en.wikipedia.org/wiki/Cygnus_(spacecraft)."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "aft": [
+      "pelican_programmed"
+     ]
+    }
+   },
+   "t_cabin": {
+    "id": "t_cabin",
+    "name": "Pelican Crew Cabin",
+    "description": "Three seats packed into a space the size of a closet. Straps, a hand controller, a display and a docking camera view. The cabin smells like new plastic and hydrazine. Ahead, the thruster pack and the long trip to Kestrel.",
+    "exits": {
+     "fore": "m_dock",
+     "out": "t_phasing"
+    },
+    "entities": [
+     {
+      "id": "seat_cmdr",
+      "name": "Commander's seat",
+      "visible": true,
+      "description": "A seat with a harness and an injury bracket. Wieczorek is supposed to be here. You could ask about: transport.",
+      "dialogue": [
+       {
+        "topic": "transport",
+        "response": "Injured crew are transported in bags with restraints. In emergencies the Soyuz also uses seat liners moulded to each crew member. Fact check: https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "transfer_bag",
+        "outcome": "You and Raman guide Wieczorek into the transfer bag and strap him to the seat. He jokes about the view.",
+        "consume": true,
+        "journal_fact": "Commander Wieczorek is secured in the Pelican.",
+        "quest_flag": "cmdr_loaded",
+        "required_quest_flags": [
+         "cmdr_stable"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "hand_controller",
+      "name": "Translational hand controller",
+      "visible": true,
+      "description": "A short joystick to steer the cargo vehicle manually if the automatic approach fails. You could ask about: reaction.",
+      "dialogue": [
+       {
+        "topic": "reaction",
+        "response": "Small thrusters fire to translate and rotate; they use a reaction control system. Fact check: https://en.wikipedia.org/wiki/Reaction_control_system."
+       }
+      ]
+     },
+     {
+      "id": "rangefinder",
+      "name": "Laser rangefinder",
+      "visible": true,
+      "description": "A handheld laser unit for final approach.",
+      "pickup_item": "rangefinder"
+     },
+     {
+      "id": "tablet",
+      "name": "Flight tablet",
+      "visible": true,
+      "description": "A ruggedised tablet showing relative state: range 38 km, closing rate 0. You could ask about: period, rel.",
+      "dialogue": [
+       {
+        "topic": "period",
+        "response": "Station orbital period is about 92 minutes at 400 km. Fact check: https://en.wikipedia.org/wiki/Orbital_period and https://en.wikipedia.org/wiki/International_Space_Station."
+       },
+       {
+        "topic": "rel",
+        "response": "Relative motion in orbit looks odd; objects in lower orbits drift forward. Fact check: https://en.wikipedia.org/wiki/Orbital_rendezvous."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "out": [
+      "cmdr_loaded",
+      "priya_ready"
+     ]
+    }
+   },
+   "t_phasing": {
+    "id": "t_phasing",
+    "name": "Phasing Orbit, 2 km below Kestrel",
+    "description": "Pelican drifts in a lower, faster orbit. Kestrel is a bright dot that grows ever so slowly in the forward window. Earth rolls beneath you.",
+    "exits": {
+     "in": "t_cabin",
+     "fore": "t_approach"
+    },
+    "entities": [
+     {
+      "id": "phasing_burn",
+      "name": "Phasing burn console",
+      "visible": true,
+      "description": "The next burn is due in four minutes. Everything in this orbit happens slowly, then very quickly. You could ask about: patience, gravity.",
+      "dialogue": [
+       {
+        "topic": "patience",
+        "response": "Orbital rendezvous is a patient science; typical station rendezvous take two days, but a short phasing like this is feasible when both stations are near. Fact check: https://en.wikipedia.org/wiki/Orbital_rendezvous."
+       },
+       {
+        "topic": "gravity",
+        "response": "You are not outside gravity: gravity at 400 km is about 89% of surface gravity. You are falling around Earth. Fact check: https://en.wikipedia.org/wiki/Orbital_spaceflight."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "burn_card",
+        "outcome": "You execute the first phasing burn: a 1.1 m/s retrograde pulse. Two orbits later, the second burn circularises you 400 m behind Kestrel. The range closes to under a kilometre.",
+        "journal_fact": "Pelican has phased to within 1 km of Kestrel.",
+        "quest_flag": "phased"
+       }
+      ]
+     },
+     {
+      "id": "earth_view",
+      "name": "Planet below",
+      "visible": true,
+      "description": "A thin blue crescent of atmosphere separates the darkness. There are cities lit like circuit boards below. You could ask about: thin.",
+      "dialogue": [
+       {
+        "topic": "thin",
+        "response": "At 400 km the atmosphere is extremely thin but it creates drag; that is why Skylab and Mir were brought down. Fact check: https://en.wikipedia.org/wiki/Skylab, https://en.wikipedia.org/wiki/Mir and https://en.wikipedia.org/wiki/Atmospheric_drag."
+       }
+      ]
+     }
+    ],
+    "event_id": "enter-phasing-orbit",
+    "exit_requirements": {
+     "fore": [
+      "phased"
+     ]
+    }
+   },
+   "t_approach": {
+    "id": "t_approach",
+    "name": "Kestrel Approach Corridor",
+    "description": "Fifty metres from Kestrel's forward hub, the docking target looks like a flat disc with a cross. Every thruster firing sounds like a nail gun in a tin can.",
+    "exits": {
+     "aft": "t_phasing",
+     "in": "k_hub"
+    },
+    "entities": [
+     {
+      "id": "docking_target",
+      "name": "Kestrel docking target",
+      "visible": true,
+      "description": "The hub's docking ring grows slowly. You need a steady hand and a rangefinder. You could ask about: latch.",
+      "dialogue": [
+       {
+        "topic": "latch",
+        "response": "Soft capture first, then hard-dock; the latches pull the two vehicles together until the seals compress. Fact check: https://en.wikipedia.org/wiki/Docking_and_berthing_of_spacecraft."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "rangefinder",
+        "outcome": "You close at 3 cm/s, align the crosshairs, and Pelican's probe kisses Kestrel's drogue. Capture latches clack. A pressure check on the tunnel passes.",
+        "journal_fact": "Pelican is hard-docked to Kestrel Platform.",
+        "quest_flag": "docked_kestrel",
+        "check": {
+         "rule_id": "t_approach.docking_target.rangefinder",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 8,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "Your closing rate is a little high; you fire a braking pulse and try again."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "in": [
+      "docked_kestrel"
+     ]
+    }
+   },
+   "k_hub": {
+    "id": "k_hub",
+    "name": "Kestrel Forward Hub",
+    "description": "Kestrel is silent. The hub is cold and smells faintly of old oil, plastic and burned dust. Frost glitters in the beam of your headlamp. Hatches lead aft to the Service Module, ventral to the quarters, and starboard to the greenhouse.",
+    "exits": {
+     "out": "t_approach",
+     "aft": "k_service",
+     "ventral": "k_quarters",
+     "starboard": "k_green"
+    },
+    "entities": [
+     {
+      "id": "bus_panel",
+      "name": "Main bus panel",
+      "visible": true,
+      "description": "A wall panel with breakers. Two of them are tripped, fuses blown black. The panel is cold to the touch. You could ask about: solar.",
+      "dialogue": [
+       {
+        "topic": "solar",
+        "response": "Kestrel's arrays are intact but their feed fuses have blown from a cold-soak. Fact check: https://en.wikipedia.org/wiki/International_Space_Station and https://en.wikipedia.org/wiki/Lithium-ion_battery."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "fuse_kit",
+        "outcome": "You replace the fuses, close the breakers and Kestrel hums back to life. Lights flicker on, fans begin to turn, a slow vibration thrums through the hull.",
+        "consume": true,
+        "journal_fact": "Kestrel Platform has power again.",
+        "quest_flag": "kestrel_power"
+       }
+      ]
+     },
+     {
+      "id": "thermometer",
+      "name": "Wall thermometer",
+      "visible": true,
+      "description": "Reads 4 degrees Celsius. Condensation has frozen in beads on the wall. You could ask about: cold.",
+      "dialogue": [
+       {
+        "topic": "cold",
+        "response": "Spacecraft without power and in shadow cool quickly, but multi-layer insulation slows them. Fact check: https://en.wikipedia.org/wiki/Spacecraft_thermal_control and https://en.wikipedia.org/wiki/Multi-layer_insulation."
+       }
+      ]
+     },
+     {
+      "id": "wall_log",
+      "name": "Station log",
+      "visible": true,
+      "description": "A logbook with a fountain-pen entry: STATION MOTHBALLED. ARGO-3 SERVICED. FUSES SPARE IN MERIDIAN STORES. You could ask about: mothball.",
+      "dialogue": [
+       {
+        "topic": "mothball",
+        "response": "Stations can be mothballed with power and thermal minimised. Salyut 7 was famously revived by a crew in 1985. Fact check: https://en.wikipedia.org/wiki/Salyut_7."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "ventral": [
+      "kestrel_power"
+     ],
+     "starboard": [
+      "kestrel_power"
+     ]
+    }
+   },
+   "k_service": {
+    "id": "k_service",
+    "name": "Kestrel Service Module",
+    "description": "A cramped module of air-handling gear, pipes and mouse-grey panels in an older style. Handwritten notes in Cyrillic and English are taped everywhere.",
+    "exits": {
+     "fore": "k_hub",
+     "port": "k_prop"
+    },
+    "entities": [
+     {
+      "id": "air_sampler",
+      "name": "Air sampler port",
+      "visible": true,
+      "description": "A port with a vacuum-sealed sample head. The sensor display is dark until power is restored. You could ask about: air.",
+      "dialogue": [
+       {
+        "topic": "air",
+        "response": "Old stations accumulate off-gassing and combustion residue; sensors for CO, HCl, HCN and ammonia are standard. Fact check: https://en.wikipedia.org/wiki/Mir and https://en.wikipedia.org/wiki/Carbon_dioxide_poisoning."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "gas_sensor",
+        "outcome": "The sensor chirps. CO2 is high at 1.6%, CO is slightly elevated, and there is a trace of ammonia. Not lethal, but not clean either.",
+        "journal_fact": "Kestrel air is stale, with elevated CO2 and CO.",
+        "required_quest_flags": [
+         "kestrel_power"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "scrubber_cart",
+      "name": "Backup scrubber cart",
+      "visible": true,
+      "description": "A wheeled cart with a fan and an empty canister seat. A faded label reads LiOH.",
+      "item_uses": [
+       {
+        "item": "lioh_canister_spare",
+        "outcome": "You load the canister and start the fan. Within ten minutes the CO2 falls well below one percent. The air smells less like a basement.",
+        "consume": true,
+        "journal_fact": "Kestrel air has been scrubbed.",
+        "quest_flag": "air_clear"
+       }
+      ]
+     },
+     {
+      "id": "spare_canister",
+      "name": "Dusty canister shelf",
+      "visible": true,
+      "description": "A shelf of LiOH canisters, wrapped in plastic.",
+      "pickup_item": "lioh_canister_spare"
+     },
+     {
+      "id": "respirator",
+      "name": "Respirator mask",
+      "visible": true,
+      "description": "A grey respirator with a filter cartridge and a note: USE IF CO > 35 PPM. You could ask about: co.",
+      "pickup_item": "respirator",
+      "dialogue": [
+       {
+        "topic": "co",
+        "response": "Carbon monoxide binds to haemoglobin; even low levels cause headaches. Fact check: https://en.wikipedia.org/wiki/Carbon_dioxide_poisoning and https://en.wikipedia.org/wiki/Mir."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "port": [
+      "air_clear"
+     ]
+    }
+   },
+   "k_quarters": {
+    "id": "k_quarters",
+    "name": "Kestrel Crew Quarters",
+    "description": "Six sleeping bags, a stripped galley and a locker bolted to the wall. A faded poster of a green meadow is stuck to the bulkhead.",
+    "exits": {
+     "dorsal": "k_hub"
+    },
+    "entities": [
+     {
+      "id": "locker",
+      "name": "Crew locker",
+      "visible": true,
+      "description": "A steel locker with a heavy padlock. A tag on the padlock reads: GARDENER. You could ask about: personal.",
+      "dialogue": [
+       {
+        "topic": "personal",
+        "response": "Long-duration crews value small comforts; Skylab and Mir crews wrote about 'the smell of home' as a high-value stowage item. Fact check: https://en.wikipedia.org/wiki/Skylab."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "locker_key",
+        "outcome": "The key turns. Inside: a vacuum-sealed Argo-3 flight manual, a spare comm cap and a cheap plastic wristwatch.",
+        "journal_fact": "You hold the Argo-3 flight manual.",
+        "event_id": "k_quarters.locker.locker_key"
+       }
+      ]
+     },
+     {
+      "id": "poster",
+      "name": "Meadow poster",
+      "visible": true,
+      "description": "A faded print of a green meadow with a hand-drawn arrow: GREENHOUSE. You could ask about: morale.",
+      "dialogue": [
+       {
+        "topic": "morale",
+        "response": "Long missions need morale: green plants, familiar objects, calls with family. Fact check: https://en.wikipedia.org/wiki/Mir."
+       }
+      ]
+     }
+    ]
+   },
+   "k_green": {
+    "id": "k_green",
+    "name": "Kestrel Greenhouse Module",
+    "description": "Dead plants wrinkled to brown paper in long racks. A lamp array hangs dark. Someone left a gardener's lanyard hung on the rack.",
+    "exits": {
+     "port": "k_hub"
+    },
+    "entities": [
+     {
+      "id": "lanyard",
+      "name": "Gardener's lanyard",
+      "visible": true,
+      "description": "A lanyard with a small key, a badge, and a sticker: GROW SOMETHING. You could ask about: plants.",
+      "pickup_item": "locker_key",
+      "dialogue": [
+       {
+        "topic": "plants",
+        "response": "Plants have flown on stations to supply fresh food and morale; they do not replace ECLSS yet. Fact check: https://en.wikipedia.org/wiki/Space_food."
+       }
+      ]
+     },
+     {
+      "id": "racks",
+      "name": "Plant racks",
+      "visible": true,
+      "description": "Dried stems and brown leaves. A single green sprout survived in the last tray. You could ask about: sprout.",
+      "dialogue": [
+       {
+        "topic": "sprout",
+        "response": "Plant roots in microgravity orient with light and moisture rather than gravity. Fact check: https://en.wikipedia.org/wiki/Microgravity."
+       }
+      ]
+     }
+    ]
+   },
+   "k_prop": {
+    "id": "k_prop",
+    "name": "Kestrel Propulsion Bay",
+    "description": "Tanks, valves and plumbing painted in worn safety colours. The air tastes like metal. A tender battery sits clamped to a bracket.",
+    "exits": {
+     "starboard": "k_service",
+     "aft": "k_berth"
+    },
+    "entities": [
+     {
+      "id": "tender_battery",
+      "name": "Tender battery",
+      "visible": true,
+      "description": "A heavy flight battery for Argo-3, marked ARGO-3 TENDER. Still holds a charge. You could ask about: argo.",
+      "pickup_item": "tender_battery",
+      "dialogue": [
+       {
+        "topic": "argo",
+        "response": "A Soyuz-class capsule runs on batteries from separation to parachute opening. Fact check: https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       }
+      ]
+     },
+     {
+      "id": "tanks",
+      "name": "Propellant tanks",
+      "visible": true,
+      "description": "Pressurant and propellant tanks insulated and painted. Kestrel has dry thrusters and no reboost fuel. You could ask about: reboost.",
+      "dialogue": [
+       {
+        "topic": "reboost",
+        "response": "Without reboost, stations decay slowly; Skylab fell back in 1979. Fact check: https://en.wikipedia.org/wiki/Skylab and https://en.wikipedia.org/wiki/Orbital_station-keeping."
+       }
+      ]
+     }
+    ]
+   },
+   "k_berth": {
+    "id": "k_berth",
+    "name": "Argo-3 Docking Berth",
+    "description": "The lifeboat's berthing hatch fills the far wall. Frost covers its handles. A checklist is posted on a clip.",
+    "exits": {
+     "fore": "k_prop",
+     "in": "k_cabin"
+    },
+    "entities": [
+     {
+      "id": "argo_battery_bay",
+      "name": "Argo battery bay",
+      "visible": true,
+      "description": "A flush panel with a socket for the tender battery.",
+      "item_uses": [
+       {
+        "item": "tender_battery",
+        "outcome": "The battery latches in. The Argo's status panel lights: batteries nominal, thermal loop active, descent systems on standby.",
+        "consume": true,
+        "journal_fact": "Argo-3 is powered.",
+        "quest_flag": "argo_powered"
+       }
+      ]
+     },
+     {
+      "id": "argo_gnc",
+      "name": "Argo-3 checklist panel",
+      "visible": true,
+      "description": "A tablet-sized screen with a checklist and a space for the flight manual.",
+      "item_uses": [
+       {
+        "item": "argo_manual",
+        "outcome": "You follow the manual: batteries, thermal, hatch seals, parachute container arming, descent timeline. Every line turns green. You allow yourself one short, shaky breath.",
+        "journal_fact": "Argo-3 is ready for descent.",
+        "quest_flag": "argo_ready",
+        "required_quest_flags": [
+         "argo_powered"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "argo_hatch",
+      "name": "Argo-3 hatch",
+      "visible": true,
+      "description": "A heavy hatch with a numeric keypad and a hand wheel. You could ask about: descent.",
+      "dialogue": [
+       {
+        "topic": "descent",
+        "response": "A Soyuz descent module is about 2.2 m across. It lands under a parachute, with soft-landing rockets firing just above the ground. Fact check: https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "argo_code_card",
+        "outcome": "You punch in the code and spin the wheel. The hatch opens inward on a faint breath of air. Behind you, Wieczorek is already being guided in by Raman.",
+        "journal_fact": "The Argo-3 hatch is open and the crew can board.",
+        "quest_flag": "argo_hatch_open",
+        "required_quest_flags": [
+         "argo_ready",
+         "cmdr_loaded",
+         "priya_ready"
+        ]
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "in": [
+      "argo_hatch_open"
+     ]
+    }
+   },
+   "k_cabin": {
+    "id": "k_cabin",
+    "name": "Argo-3 Descent Module",
+    "description": "A bell-shaped cabin of three moulded seats and a small panel. The windows are the size of dinner plates. It is the most beautiful thing you have ever seen.",
+    "exits": {
+     "out": "k_berth",
+     "fore": "e_descent"
+    },
+    "entities": [
+     {
+      "id": "seats",
+      "name": "Argo-3 seats",
+      "visible": true,
+      "description": "Three moulded seat liners. Each one is custom-fitted. Wieczorek's has been fitted with a pad for the splint. You could ask about: liners.",
+      "dialogue": [
+       {
+        "topic": "liners",
+        "response": "Seat liners distribute deceleration loads; a nominal Soyuz entry peaks near 4 g, a ballistic one higher. Fact check: https://en.wikipedia.org/wiki/Ballistic_reentry and https://en.wikipedia.org/wiki/Atmospheric_entry."
+       }
+      ]
+     },
+     {
+      "id": "deorbit_timer",
+      "name": "Deorbit burn timer",
+      "visible": true,
+      "description": "A timer showing the deorbit window: 22 minutes. The undocking switch is a toggle under a red guard. You could ask about: retro, shield, blackout.",
+      "dialogue": [
+       {
+        "topic": "retro",
+        "response": "A deorbit burn of about 100-130 m/s lowers perigee into the atmosphere. Fact check: https://en.wikipedia.org/wiki/Retrorocket and https://en.wikipedia.org/wiki/Atmospheric_entry."
+       },
+       {
+        "topic": "shield",
+        "response": "Heat shields ablate or insulate to carry heat away; failures are catastrophic, as with Columbia. Fact check: https://en.wikipedia.org/wiki/Heat_shield and https://en.wikipedia.org/wiki/Space_Shuttle_Columbia_disaster."
+       },
+       {
+        "topic": "blackout",
+        "response": "A plasma sheath blocks radio for several minutes during peak heating. Fact check: https://en.wikipedia.org/wiki/Radio_blackout."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "burn_card",
+        "outcome": "You throw the undock switch, the clamps release with a bang, and the Argo drifts free of Kestrel. You hold the attitude and push the retro burn. The capsule settles into a steeper descent.",
+        "journal_fact": "Argo-3 has undocked and executed the deorbit burn.",
+        "quest_flag": "deorbit_burn",
+        "required_quest_flags": [
+         "argo_hatch_open"
+        ],
+        "check": {
+         "rule_id": "k_cabin.deorbit_timer.burn_card",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 6,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The burn guidance checks fail. You safe the engines, reset the sequence and try again."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "fore": [
+      "deorbit_burn"
+     ]
+    }
+   },
+   "e_descent": {
+    "id": "e_descent",
+    "name": "Argo-3 Reentry Trajectory",
+    "description": "Engines roar. You are pressed into your seat as the capsule drops out of orbit and the world outside the windows turns orange. A pale plasma glow crawls across the heat shield.",
+    "exits": {
+     "aft": "k_cabin",
+     "down": "e_landing"
+    },
+    "entities": [
+     {
+      "id": "chute_handle",
+      "name": "Parachute controller",
+      "visible": true,
+      "description": "A guarded switch and an altimeter. 11 km. The glow is fading. The capsule is quiet. You could ask about: chute.",
+      "dialogue": [
+       {
+        "topic": "chute",
+        "response": "Soyuz-class capsules use drogue and main parachutes; altitude is sensed automatically. Fact check: https://en.wikipedia.org/wiki/Parachute and https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "argo_manual",
+        "outcome": "You follow the manual and fire the drogue. The main chute blossoms in orange and white, jerking the capsule upright. The altimeter spins down.",
+        "journal_fact": "Parachute is deployed.",
+        "quest_flag": "chute_open"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "down": [
+      "chute_open"
+     ]
+    }
+   },
+   "e_landing": {
+    "id": "e_landing",
+    "name": "Landing",
+    "description": "The parachute opens with a bang. The capsule swings under the canopy. At one metre above the steppe, the soft-landing rockets fire, then the capsule drops with a thud and rolls to a stop. A low sun, a long horizon, the smell of grass. Wieczorek laughs. Raman cries. You look up at the sky. Decay Orbit is behind you. You are home.",
+    "exits": {
+     "up": "e_descent"
+    },
+    "entities": [
+     {
+      "id": "horizon",
+      "name": "Open steppe",
+      "visible": true,
+      "description": "A grassy plain under a huge sky. Helicopters are small dots far to the east. You could ask about: recovery, end.",
+      "dialogue": [
+       {
+        "topic": "recovery",
+        "response": "Recovery teams are scheduled for the predicted landing zone and arrive within minutes to hours. Fact check: https://en.wikipedia.org/wiki/Soyuz_(spacecraft)."
+       },
+       {
+        "topic": "end",
+        "response": "You made it. Cmdr Wieczorek is already asking whether anyone has a cup of tea. Fact check for the whole tale: https://www.nasa.gov/international-space-station/ and https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/International_Space_Station."
+       }
+      ]
+     },
+     {
+      "id": "capsule",
+      "name": "Argo-3 descent module",
+      "visible": true,
+      "description": "The scorched capsule steams and ticks as it cools. One of the windows is cracked, but the hatch opens easily.",
+      "item_uses": [
+       {
+        "item": "argo_code_card",
+        "outcome": "You use the code card as a bookmark in your flight manual and stuff it into your suit pocket. A helicopter lowers a ladder. You keep a tight grip on the commander's good hand all the way up.",
+        "journal_fact": "You landed safely. The crew is rescued.",
+        "quest_flag": "landed_safe"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ }
+}

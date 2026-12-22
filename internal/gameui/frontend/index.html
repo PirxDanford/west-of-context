@@ -14,14 +14,14 @@
       <p class="eyebrow">LOCAL GAME SYSTEM</p>
       <h1>West of Context</h1>
     </div>
-    <div id="statusBadge" class="status-badge" role="status" aria-live="polite">
+    <button id="statusBadge" class="status-badge" type="button" aria-controls="connectionSection" aria-expanded="true" title="Show or hide MCP setup">
       <span class="status-dot" aria-hidden="true"></span>
-      <span id="statusText">Checking MCP listener</span>
-    </div>
+      <span id="statusText" role="status" aria-live="polite">Checking MCP listener</span>
+    </button>
   </header>
 
   <main id="main">
-    <section class="connection-section" aria-labelledby="connectionHeading">
+    <section id="connectionSection" class="connection-section" aria-labelledby="connectionHeading">
       <div class="section-heading">
         <div>
           <p class="eyebrow">SERVER</p>
@@ -42,18 +42,21 @@
         <button id="copyLocal" class="secondary-button" type="button">Copy setup</button>
       </div>
 
+      <div class="port-row">
+        <label class="field-label" for="mcpPort">Port</label>
+        <input id="mcpPort" type="number" min="1024" max="65535" step="1" inputmode="numeric">
+        <span class="secondary-text">Applied as soon as you change it and kept for the next launch. Update your MCP client config afterwards.</span>
+      </div>
+
       <div class="lan-row">
         <div class="lan-copy">
-          <label class="toggle-label" for="lanAccess">
-            <input id="lanAccess" type="checkbox">
-            <span>Allow authenticated connections from this local network</span>
-          </label>
-          <p id="lanDetails" class="secondary-text">LAN access is off.</p>
+          <span class="field-label">Local network</span>
+          <p id="lanDetails" class="secondary-text">Checking local network access.</p>
         </div>
         <button id="copyLan" class="secondary-button" type="button" disabled>Copy LAN setup</button>
       </div>
 
-      <p class="security-note">LAN traffic uses unencrypted HTTP. Use only on a trusted network; never expose this port publicly.</p>
+      <p class="security-note">Connections require the pairing token, but LAN traffic uses unencrypted HTTP. Use only on a trusted network; never expose this port publicly.</p>
       <p id="actionMessage" class="action-message" role="status" aria-live="polite"></p>
     </section>
 
@@ -65,19 +68,38 @@
         </div>
         <span id="actionCount" class="count-badge">0 actions</span>
       </div>
-      <dl class="metadata-grid">
-        <div><dt>Game ID</dt><dd id="gameId">-</dd></div>
-        <div><dt>Game version</dt><dd id="gameVersion">-</dd></div>
-        <div><dt>Story ID</dt><dd id="storyId">-</dd></div>
-      </dl>
-      <div class="action-result" aria-live="polite">
-        <span class="field-label">Latest action result</span>
-        <p id="latestOutcome">No action result yet.</p>
+      <div class="live-stage" aria-label="Live game view">
+        <div class="live-main">
+          <div id="sceneMedia" class="scene-media" hidden>
+            <img id="sceneImage" alt="Player-supplied image for the current game state">
+          </div>
+          <div id="liveScene" class="live-scene">
+            <h3 id="liveSceneName">-</h3>
+            <p id="liveSceneText"></p>
+            <p id="liveSceneEntities" class="secondary-text"></p>
+            <p id="liveSceneExits" class="secondary-text"></p>
+          </div>
+        </div>
+        <div class="action-result" aria-live="polite">
+          <span class="field-label">Latest action result</span>
+          <p id="latestOutcome">No action result yet.</p>
+        </div>
+        <div class="live-log">
+          <span class="field-label">Recent actions</span>
+          <ol id="liveActions" class="live-actions" reversed></ol>
+        </div>
       </div>
-      <div id="sceneMedia" class="scene-media" hidden>
-        <p class="field-label">Player-supplied scene media</p>
-        <img id="sceneImage" alt="Player-supplied image for the current game state">
-      </div>
+      <details class="session-details">
+        <summary>Game metadata</summary>
+        <dl class="metadata-grid">
+          <div><dt>Game ID</dt><dd id="gameId">-</dd></div>
+          <div><dt>Game version</dt><dd id="gameVersion">-</dd></div>
+          <div><dt>Story ID</dt><dd id="storyId">-</dd></div>
+          <div><dt>Started</dt><dd id="startedAt">-</dd></div>
+          <div><dt>Last played</dt><dd id="lastPlayedAt">-</dd></div>
+        </dl>
+      </details>
+      <button id="exportReplay" class="secondary-button" type="button">Export session video</button>
     </section>
 
     <section class="library-section" aria-label="Local library status">
@@ -85,7 +107,7 @@
       <span id="lastOperation">Ready</span>
     </section>
 
-    <section class="pairing-section" aria-labelledby="pairingHeading">
+    <section id="pairingSection" class="pairing-section" aria-labelledby="pairingHeading">
       <div class="pairing-copy">
         <h2 id="pairingHeading">Pairing token</h2>
         <p>Rotating the token disconnects existing MCP clients until their setup is updated.</p>
@@ -93,6 +115,49 @@
       <button id="rotateToken" class="secondary-button" type="button">Rotate token</button>
     </section>
   </main>
+  <dialog id="replayDialog" class="replay-dialog" aria-labelledby="replayHeading">
+    <div class="replay-dialog-header">
+      <div>
+        <p class="eyebrow">LOCAL MP4 EXPORT</p>
+        <h2 id="replayHeading">Review session replay</h2>
+      </div>
+      <button id="closeReplay" class="icon-button" type="button" aria-label="Close replay export">×</button>
+    </div>
+    <div class="replay-preview">
+      <img id="replayFrame" alt="Preview of the selected replay action">
+      <p id="replayOutcome" aria-live="polite"></p>
+      <div class="replay-navigation">
+        <button id="previousReplayStep" class="secondary-button" type="button" disabled>Previous</button>
+        <span id="replayStepCount">Loading replay</span>
+        <button id="nextReplayStep" class="secondary-button" type="button">Next</button>
+                <button id="lastReplayStep" class="secondary-button" type="button" disabled>Skip to last scene</button>
+              </div>
+    </div>
+    <div class="replay-settings">
+      <label for="replayPacing">Pacing</label>
+      <select id="replayPacing">
+        <option value="normal" selected>Normal</option>
+        <option value="slow">Slow</option>
+        <option value="fast">Fast</option>
+        <option value="click">Advance on click only</option>
+      </select>
+      <label for="replayVolume">Saved audio volume</label>
+      <input id="replayVolume" type="range" min="0" max="100" step="5" value="100">
+      <output id="replayVolumeValue" for="replayVolume">100%</output>
+      <label class="replay-check" for="muteReplayAudio"><input id="muteReplayAudio" type="checkbox"> Mute saved audio</label>
+      <fieldset>
+        <legend>Optional intro</legend>
+        <label class="replay-check" for="introTitle"><input id="introTitle" type="checkbox"> Game title</label>
+        <label class="replay-check" for="introDisclaimer"><input id="introDisclaimer" type="checkbox"> Story spoiler warning</label>
+      </fieldset>
+    </div>
+    <progress id="replayProgress" max="1" value="0" hidden></progress>
+    <p id="replayMessage" class="action-message" role="status" aria-live="polite"></p>
+    <div class="replay-actions">
+      <button id="cancelReplayExport" class="secondary-button" type="button" hidden>Cancel export</button>
+      <button id="createReplayVideo" class="primary-button" type="button" disabled>Review every scene to export</button>
+    </div>
+  </dialog>
   <script src="app.js"></script>
 </body>
 </html>

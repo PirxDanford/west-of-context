@@ -1,0 +1,121 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", sans-serif;
+  color: #e9eee9;
+  background: #0f1715;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* { box-sizing: border-box; }
+
+body { margin: 0; min-width: 760px; min-height: 100vh; }
+
+button, input, textarea, select { font: inherit; }
+button {
+  border: 1px solid #465751;
+  border-radius: 7px;
+  background: #202c28;
+  color: inherit;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #2b3b35; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid #b2d49a;
+  outline-offset: 2px;
+}
+button:disabled { opacity: .48; cursor: default; }
+.primary { background: #c6dfaa; border-color: #c6dfaa; color: #172019; font-weight: 650; }
+.primary:hover:not(:disabled) { background: #d7edbd; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 26px;
+  border-bottom: 1px solid #30403a;
+  background: #141e1b;
+}
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: 22px; }
+h2 { margin-bottom: 0; font-size: 19px; }
+.eyebrow { margin-bottom: 5px; color: #9db1a5; font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+
+main { padding: 24px 26px; }
+.welcome { max-width: 1000px; margin: 70px auto; }
+.welcome > p:not(.eyebrow) { color: #b4c1ba; }
+.welcome h2 { font-size: 28px; margin-bottom: 10px; }
+.template-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 24px 0; }
+.template-card { min-height: 130px; text-align: left; padding: 18px; }
+.template-card strong { display: block; font-size: 16px; margin-bottom: 9px; }
+.template-card span { display: block; color: #b4c1ba; line-height: 1.45; }
+
+.editor { display: grid; grid-template-columns: minmax(350px, 46%) minmax(390px, 1fr); gap: 18px; align-items: start; }
+.map-panel, .details-panel { border: 1px solid #30403a; border-radius: 10px; background: #141e1b; padding: 18px; min-width: 0; }
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.story-map-viewport { max-height: 480px; overflow: auto; border: 1px solid #30403a; border-radius: 8px; background: #101815; }
+.story-map { display: block; width: 100%; height: auto; min-height: 330px; }
+.map-edge { stroke: #72877b; stroke-width: 2; marker-end: url(#arrow); }
+.map-label { fill: #b8c5bd; font-size: 12px; }
+.map-node rect { fill: #263630; stroke: #7a9688; stroke-width: 1.5; rx: 8px; }
+.map-node.selected rect { fill: #344b3f; stroke: #c6dfaa; stroke-width: 2.5; }
+.map-node text { fill: #edf2ee; font-size: 13px; pointer-events: none; }
+.map-node { cursor: pointer; }
+.scene-list-viewport { max-height: 420px; overflow: auto; margin-top: 12px; }
+.scene-list { display: grid; gap: 7px; }
+.scene-row { display: flex; align-items: center; gap: 8px; }
+.scene-select { text-align: left; flex: 1; }
+.scene-select[aria-current="true"] { border-color: #c6dfaa; }
+.scene-start { font-size: 11px; color: #b7d29c; }
+
+.field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field.wide { grid-column: 1 / -1; }
+.field > label, .group-title { color: #c2cec6; font-size: 13px; font-weight: 600; }
+input[type="text"], input[type="number"], textarea, select {
+  width: 100%; min-width: 0; border: 1px solid #465751; border-radius: 6px;
+  background: #0e1513; color: #edf2ee; padding: 8px;
+}
+textarea { min-height: 78px; resize: vertical; }
+.check-field { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.section { border-top: 1px solid #30403a; margin-top: 18px; padding-top: 14px; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.section-heading h3 { margin: 0; font-size: 15px; }
+.record { border: 1px solid #34463f; border-radius: 8px; padding: 12px; margin: 10px 0; }
+.record-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.record-heading strong { color: #dbe5dd; font-size: 13px; }
+.remove-button { padding: 4px 8px; color: #f0b4a9; }
+.add-button { margin-top: 5px; }
+.map-help, .muted { color: #a7b6ad; font-size: 12px; line-height: 1.45; }
+.validation-badge { border-radius: 20px; background: #34423b; padding: 6px 10px; color: #d7e1d9; font-size: 12px; }
+.validation-badge.valid { background: #234634; color: #b9e8c5; }
+.validation-badge.invalid { background: #502e2a; color: #ffd1c7; }
+.validation { margin-top: 14px; padding: 12px 15px; border: 1px solid #76504a; border-radius: 8px; background: #281b19; }
+.validation ul { margin: 8px 0 0; padding-left: 20px; }
+.validation li { margin: 5px 0; }
+.validation code { color: #efc1b6; }
+.message { min-height: 22px; margin: 12px 0 0; color: #c6dfaa; }
+.message.error { color: #ffb8a8; }
+.library-path { color: #85968c; font-size: 11px; margin-top: 18px; }
+
+@media (max-width: 1000px) {
+  .topbar { align-items: flex-start; flex-direction: column; }
+  .editor { grid-template-columns: 1fr; }
+}
+.panel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#storySettings[aria-pressed="true"] { border-color: #c6dfaa; }
+.story-map-viewport { height: 480px; background: radial-gradient(circle, #1f2c27 1px, transparent 1px) 0 0 / 24px 24px, #0f1613; }
+.story-map { max-width: none; min-height: 0; }
+.map-edge { fill: none; stroke: #3d4d45; stroke-width: 1.5; marker-end: none; }
+.map-edge.active { stroke: #c6dfaa; stroke-width: 2.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+.map-edge-label { fill: #c6dfaa; font-size: 12px; paint-order: stroke; stroke: #0f1613; stroke-width: 4px; }
+.map-node rect { fill: #1d2a25; stroke: #4d5f56; }
+.map-node.start rect { stroke: #d6b25e; }
+.map-node.linked rect { fill: #2b3f35; stroke: #9cc08a; stroke-width: 2; }
+.map-node.dim { opacity: 0.45; }
+.map-node:hover rect { stroke: #c6dfaa; }
+.editor.map-wide { grid-template-columns: 1fr; }
+.editor.map-wide .story-map-viewport { height: 80vh; max-height: none; }

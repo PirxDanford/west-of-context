@@ -1,6 +1,7 @@
 # Go build and test output
 /west-of-context
 /west-of-context.exe
+/west-of-context-story-author.exe
 *.test
 *.out
 coverage/
@@ -8,6 +9,7 @@ coverage/
 # Wails build output
 /build/
 /dist/
+/tools/replay-encoder/target/
 
 # Local editor MCP configuration
 /.vscode/mcp.json

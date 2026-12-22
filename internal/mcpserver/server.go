@@ -450,7 +450,7 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 		addTool(server, &mcp.Tool{
 			Name:        "display_game_image",
 			Title:       "Display Game Image",
-			Description: "Show a client-created PNG or JPEG in the native game window. Send the current game_id and state_revision from get_game_context plus standard base64 image data.",
+			Description: "Show a client-created PNG or JPEG in the native game window. Send the current game_id and state_revision from get_game_context plus image_path (absolute path to a local PNG/JPEG file, preferred: full resolution and no image data in the call). image_base64 is a fallback; mime_type is optional.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, input displayGameImageInput) (*mcp.CallToolResult, displayGameImageInfo, error) {
 			state, err := engine.GetGameContext(input.GameID)
 			if err != nil {
@@ -459,16 +459,16 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			if input.StateRevision != state.StateRevision {
 				return nil, displayGameImageInfo{}, fmt.Errorf("image is for state revision %d, but the current revision is %d", input.StateRevision, state.StateRevision)
 			}
-			imageData, width, height, err := decodeSceneImage(input.MIMEType, input.ImageBase64)
+			imageData, mimeType, width, height, err := loadSceneImage(input)
 			if err != nil {
 				return nil, displayGameImageInfo{}, err
 			}
-			artifact, err := engine.AddPresentationArtifact(input.GameID, state.StateRevision, input.MIMEType, imageData, false, 0)
+			artifact, err := engine.AddPresentationArtifact(input.GameID, state.StateRevision, mimeType, imageData, false, 0)
 			if err != nil {
 				return nil, displayGameImageInfo{}, err
 			}
 			ui.ShowGame(input.GameID)
-			ui.SetSceneImage(input.GameID, state.StateRevision, input.MIMEType, imageData)
+			ui.SetSceneImage(input.GameID, state.StateRevision, mimeType, imageData)
 			ui.SetLastOperation("Scene image displayed")
 			return nil, displayGameImageInfo{
 				GameID:           input.GameID,
@@ -476,7 +476,7 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 				ArtifactSequence: artifact.Sequence,
 				Width:            width,
 				Height:           height,
-				MIMEType:         input.MIMEType,
+				MIMEType:         mimeType,
 				Displayed:        true,
 			}, nil
 		})
@@ -639,6 +639,22 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			return nil, game.ActionResult{}, err
 		}
 		result, err := engine.Interact(input.GameID, input.TargetID, selectedVerbosity)
+		if result.ActionNumber > 0 {
+			handler.recordUIAction(result)
+		}
+		return nil, result, err
+	})
+
+	addTool(server, &mcp.Tool{
+		Name:        "take_item",
+		Title:       "Pick Up Item",
+		Description: "Pick up an available item from a visible object in the current location.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input targetActionInput) (*mcp.CallToolResult, game.ActionResult, error) {
+		selectedVerbosity, err := resolveVerbosity(engine, input.GameID, input.Verbosity)
+		if err != nil {
+			return nil, game.ActionResult{}, err
+		}
+		result, err := engine.TakeItem(input.GameID, input.TargetID, selectedVerbosity)
 		if result.ActionNumber > 0 {
 			handler.recordUIAction(result)
 		}

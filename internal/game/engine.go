@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -26,6 +27,7 @@ var (
 const MaxAuthorGuidanceBytes = 2 << 10
 const MaxSpatialRelationBytes = 128
 const MaxScenePerspectiveDescriptionBytes = 2 << 10
+const CurrentGameVersion = "1.1.0"
 
 type ActionStatus string
 
@@ -66,6 +68,7 @@ type Storyline struct {
 	Character                         CharacterSheet                  `json:"character,omitempty"`
 	Journal                           []string                        `json:"journal,omitempty"`
 	QuestFlags                        map[string]bool                 `json:"quest_flags,omitempty"`
+	Events                            map[string]StoryEvent           `json:"events,omitempty"`
 	PresentationProfiles              []PresentationProfile           `json:"presentation_profiles,omitempty"`
 	DefaultPresentationProfileID      string                          `json:"default_presentation_profile_id,omitempty"`
 	AllowPresentationProfileSelection bool                            `json:"allow_presentation_profile_selection,omitempty"`
@@ -84,6 +87,10 @@ type PresentationProfile struct {
 type PresentationProfileTransition struct {
 	EventID   string `json:"event_id"`
 	ProfileID string `json:"profile_id"`
+}
+
+type StoryEvent struct {
+	GrantItems []string `json:"grant_items,omitempty"`
 }
 
 type PresentationProfileChange struct {
@@ -118,12 +125,14 @@ type ScenePerspective struct {
 }
 
 type Entity struct {
-	ID          string         `json:"id"`
-	Name        string         `json:"name"`
-	Visible     bool           `json:"visible"`
-	Description string         `json:"description,omitempty"`
-	Dialogue    []DialogueLine `json:"dialogue,omitempty"`
-	ItemUses    []ItemUse      `json:"item_uses,omitempty"`
+	ID            string         `json:"id"`
+	Name          string         `json:"name"`
+	Visible       bool           `json:"visible"`
+	Description   string         `json:"description,omitempty"`
+	PickupItem    string         `json:"pickup_item,omitempty"`
+	PickupEventID string         `json:"pickup_event_id,omitempty"`
+	Dialogue      []DialogueLine `json:"dialogue,omitempty"`
+	ItemUses      []ItemUse      `json:"item_uses,omitempty"`
 }
 
 type DialogueLine struct {
@@ -157,6 +166,8 @@ type GameSummary struct {
 	StoryTitle            string `json:"story_title"`
 	StateRevision         uint64 `json:"state_revision"`
 	PresentationProfileID string `json:"presentation_profile_id,omitempty"`
+	CreatedAt             string `json:"created_at,omitempty"`
+	UpdatedAt             string `json:"updated_at,omitempty"`
 }
 
 type GameContext struct {
@@ -189,6 +200,7 @@ type EntityContext struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	CanPickUp   bool   `json:"can_pick_up,omitempty"`
 }
 
 type Exit struct {
@@ -276,6 +288,8 @@ type gameInstance struct {
 	story                        Storyline
 	locationID                   string
 	inventory                    []string
+	collectedPickups             map[pickupKey]bool
+	firedStoryEvents             map[string]bool
 	character                    CharacterSheet
 	journal                      []string
 	questFlags                   map[string]bool
@@ -287,6 +301,13 @@ type gameInstance struct {
 	initialPresentationProfileID string
 	presentationProfileID        string
 	presentationArtifacts        []PresentationArtifact
+	createdAt                    time.Time
+	updatedAt                    time.Time
+}
+
+type pickupKey struct {
+	LocationID string
+	EntityID   string
 }
 
 func NewEngine(gameVersion string) *Engine {
@@ -329,14 +350,21 @@ func (e *Engine) StartGameWithPresentationProfile(source Storyline, selectedProf
 		options:                      DefaultGameOptions(),
 		stateRevision:                1,
 		random:                       random,
+		collectedPickups:             make(map[pickupKey]bool),
+		firedStoryEvents:             make(map[string]bool),
 		initialPresentationProfileID: profileID,
 		presentationProfileID:        profileID,
+		createdAt:                    time.Now().UTC().Truncate(time.Second),
+	}
+	instance.updatedAt = instance.createdAt
+	if eventID := story.Locations[story.StartLocation].EventID; eventID != "" {
+		applyStoryEventEffects(instance, []string{eventID})
 	}
 
 	e.mu.Lock()
 	e.games[id] = instance
 	e.mu.Unlock()
-	if err := e.persistGame(id); err != nil {
+	if err := e.writeGameSave(id); err != nil {
 		e.mu.Lock()
 		delete(e.games, id)
 		e.mu.Unlock()
@@ -358,7 +386,13 @@ func (e *Engine) ListGames() []GameSummary {
 	for _, instance := range instances {
 		games = append(games, instance.summary())
 	}
-	sort.Slice(games, func(i, j int) bool { return games[i].ID < games[j].ID })
+	// Most recently played first; RFC3339 UTC strings sort chronologically.
+	sort.Slice(games, func(i, j int) bool {
+		if games[i].UpdatedAt != games[j].UpdatedAt {
+			return games[i].UpdatedAt > games[j].UpdatedAt
+		}
+		return games[i].ID < games[j].ID
+	})
 	return games
 }
 
@@ -415,6 +449,7 @@ func (e *Engine) GetGameContext(gameID string) (GameContext, error) {
 				ID:          entity.ID,
 				Name:        entity.Name,
 				Description: entity.Description,
+				CanPickUp:   entity.PickupItem != "" && !instance.collectedPickups[pickupKey{LocationID: location.ID, EntityID: entity.ID}],
 			})
 		}
 	}
@@ -555,6 +590,40 @@ func (e *Engine) Interact(gameID, targetID string, verbosity Verbosity) (ActionR
 	})
 }
 
+func (e *Engine) TakeItem(gameID, targetID string, verbosity Verbosity) (ActionResult, error) {
+	targetID = strings.TrimSpace(targetID)
+	if targetID == "" {
+		return ActionResult{}, fmt.Errorf("%w: target_id is required", ErrInvalidCommand)
+	}
+	return e.runAction(gameID, "take_item "+targetID, verbosity, true, func(instance *gameInstance) actionOutcome {
+		location := instance.story.Locations[instance.locationID]
+		entity, ok := visibleEntity(location, targetID)
+		if !ok {
+			return actionOutcome{status: ActionRejected, reasonCode: "target_not_visible", reason: "That target is not visible here.", suggestedCorrection: "Choose a visible object in the current scene.", outcome: "You cannot pick that up here."}
+		}
+		if entity.PickupItem == "" {
+			return actionOutcome{status: ActionRejected, reasonCode: "item_not_pickupable", reason: "That object is not available to pick up.", suggestedCorrection: "Choose an object marked as available to pick up in the current scene.", outcome: "You leave it where it is."}
+		}
+		key := pickupKey{LocationID: location.ID, EntityID: entity.ID}
+		if instance.collectedPickups[key] {
+			return actionOutcome{status: ActionRejected, reasonCode: "item_already_taken", reason: "That object has already been picked up.", suggestedCorrection: "Check your inventory or choose another available object.", outcome: "You have already taken it."}
+		}
+		instance.collectedPickups[key] = true
+		instance.inventory = append(instance.inventory, entity.PickupItem)
+		instance.stateRevision++
+		eventIDs := []string(nil)
+		if entity.PickupEventID != "" {
+			eventIDs = append(eventIDs, entity.PickupEventID)
+		}
+		return actionOutcome{
+			status:   ActionApplied,
+			outcome:  "You pick up " + entity.Name + ".",
+			changes:  []string{"inventory:+" + entity.PickupItem},
+			eventIDs: eventIDs,
+		}
+	})
+}
+
 func (e *Engine) Talk(gameID, targetID, topic string, verbosity Verbosity) (ActionResult, error) {
 	targetID = strings.TrimSpace(targetID)
 	topic = strings.TrimSpace(topic)
@@ -671,6 +740,41 @@ func (e *Engine) ListGameActions(gameID string, query HistoryQuery) ([]GameActio
 	return selected, nil
 }
 
+// ActionScene is the location a game was in after an action was applied.
+type ActionScene struct {
+	ActionNumber uint64
+	Name         string
+	Description  string
+}
+
+// ListActionScenes reconstructs the player-visible location after every recorded action.
+func (e *Engine) ListActionScenes(gameID string) ([]ActionScene, error) {
+	instance, err := e.game(gameID)
+	if err != nil {
+		return nil, err
+	}
+	instance.actionMu.Lock()
+	actions := cloneActions(instance.actions)
+	instance.actionMu.Unlock()
+
+	locationID := instance.story.StartLocation
+	scenes := make([]ActionScene, 0, len(actions))
+	for _, action := range actions {
+		if action.Status == ActionApplied {
+			for _, change := range action.Changes {
+				if id, ok := strings.CutPrefix(change, "location:"); ok {
+					if _, exists := instance.story.Locations[id]; exists {
+						locationID = id
+					}
+				}
+			}
+		}
+		location := instance.story.Locations[locationID]
+		scenes = append(scenes, ActionScene{ActionNumber: action.ActionNumber, Name: location.Name, Description: location.Description})
+	}
+	return scenes, nil
+}
+
 func (e *Engine) GetGameAction(gameID string, actionNumber uint64) (GameAction, error) {
 	instance, err := e.game(gameID)
 	if err != nil {
@@ -724,7 +828,10 @@ func (e *Engine) runAction(gameID, command string, verbosity Verbosity, changesS
 		resolved.eventIDs = nil
 	}
 	var profileChanges []PresentationProfileChange
+	var storyEventChanges []string
 	if resolved.status == ActionApplied {
+		storyEventChanges = applyStoryEventEffects(instance, resolved.eventIDs)
+		resolved.changes = append(resolved.changes, storyEventChanges...)
 		profileChanges = applyPresentationProfileEvents(instance, resolved.eventIDs)
 	}
 	actionNumber := uint64(len(instance.actions) + 1)
@@ -735,7 +842,7 @@ func (e *Engine) runAction(gameID, command string, verbosity Verbosity, changesS
 			checks = append(checks, cloneCheckResult(resolved.randomEvents[index].Result))
 		}
 	}
-	if (len(resolved.randomEvents) > 0 || len(profileChanges) > 0) && instance.stateRevision == previousRevision {
+	if (len(resolved.randomEvents) > 0 || len(profileChanges) > 0 || len(storyEventChanges) > 0) && instance.stateRevision == previousRevision {
 		instance.stateRevision++
 	}
 	if len(resolved.randomEvents) > 0 {
@@ -802,7 +909,23 @@ func (instance *gameInstance) summary() GameSummary {
 		StoryTitle:            instance.story.Title,
 		StateRevision:         instance.stateRevision,
 		PresentationProfileID: instance.presentationProfileID,
+		CreatedAt:             formatGameTime(instance.createdAt),
+		UpdatedAt:             formatGameTime(instance.updatedAt),
 	}
+}
+
+func formatGameTime(value time.Time) string {
+	if value.IsZero() {
+		return ""
+	}
+	return value.UTC().Format(time.RFC3339)
+}
+
+func parseGameTime(value string) (time.Time, error) {
+	if value == "" {
+		return time.Time{}, nil
+	}
+	return time.Parse(time.RFC3339, value)
 }
 
 func actionFromResult(result ActionResult) GameAction {
@@ -838,6 +961,22 @@ func applyPresentationProfileEvents(instance *gameInstance, eventIDs []string) [
 			})
 			instance.presentationProfileID = transition.ProfileID
 			break
+		}
+	}
+	return changes
+}
+
+func applyStoryEventEffects(instance *gameInstance, eventIDs []string) []string {
+	var changes []string
+	for _, eventID := range eventIDs {
+		event, exists := instance.story.Events[eventID]
+		if !exists || instance.firedStoryEvents[eventID] {
+			continue
+		}
+		instance.firedStoryEvents[eventID] = true
+		for _, item := range event.GrantItems {
+			instance.inventory = append(instance.inventory, item)
+			changes = append(changes, "inventory:+"+item)
 		}
 	}
 	return changes
@@ -954,6 +1093,17 @@ func ValidateStory(story Storyline) error {
 			}
 			if strings.TrimSpace(entity.Name) == "" {
 				addIssue(entityPath+".name", "entity name is required", "provide a player-facing entity name")
+			}
+			if entity.PickupItem != "" {
+				if strings.TrimSpace(entity.PickupItem) != entity.PickupItem {
+					addIssue(entityPath+".pickup_item", "pickup item ID has surrounding whitespace", "use a stable item ID without surrounding whitespace")
+				}
+				if !entity.Visible {
+					addIssue(entityPath+".pickup_item", "pickup item must belong to a visible entity", "make the entity visible or remove its pickup item")
+				}
+			}
+			if entity.PickupEventID != "" && entity.PickupItem == "" {
+				addIssue(entityPath+".pickup_event_id", "pickup event requires a pickup item", "add a pickup item or remove this event ID")
 			}
 			dialogueTopics := make(map[string]struct{}, len(entity.Dialogue))
 			for dialogueIndex, line := range entity.Dialogue {
@@ -1112,8 +1262,32 @@ func validatePresentationProfiles(story Storyline, addIssue func(string, string,
 		location := story.Locations[locationID]
 		addEventID(fmt.Sprintf("story.locations[%q].event_id", locationID), location.EventID)
 		for entityIndex, entity := range location.Entities {
+			addEventID(fmt.Sprintf("story.locations[%q].entities[%d].pickup_event_id", locationID, entityIndex), entity.PickupEventID)
 			for useIndex, itemUse := range entity.ItemUses {
 				addEventID(fmt.Sprintf("story.locations[%q].entities[%d].item_uses[%d].event_id", locationID, entityIndex, useIndex), itemUse.EventID)
+			}
+		}
+	}
+	storyEventIDs := make([]string, 0, len(story.Events))
+	for eventID := range story.Events {
+		storyEventIDs = append(storyEventIDs, eventID)
+	}
+	sort.Strings(storyEventIDs)
+	for _, eventID := range storyEventIDs {
+		event := story.Events[eventID]
+		path := fmt.Sprintf("story.events[%q]", eventID)
+		if strings.TrimSpace(eventID) == "" || strings.TrimSpace(eventID) != eventID || len(eventID) > 128 {
+			addIssue(path, "event ID must be non-empty, trimmed, and at most 128 bytes", "use the stable event ID from a location, pickup, or item-use trigger")
+		}
+		if _, exists := eventIDs[eventID]; !exists {
+			addIssue(path, "event effect has no matching event trigger", "add this event ID to a location, pickup, or item-use rule")
+		}
+		if len(event.GrantItems) == 0 {
+			addIssue(path+".grant_items", "event must grant at least one item", "add one or more item IDs to grant")
+		}
+		for itemIndex, item := range event.GrantItems {
+			if strings.TrimSpace(item) == "" || strings.TrimSpace(item) != item {
+				addIssue(fmt.Sprintf("%s.grant_items[%d]", path, itemIndex), "item ID is empty or has surrounding whitespace", "provide a non-empty item ID without surrounding whitespace")
 			}
 		}
 	}
@@ -1121,7 +1295,7 @@ func validatePresentationProfiles(story Storyline, addIssue func(string, string,
 	for index, transition := range story.PresentationProfileTransitions {
 		path := fmt.Sprintf("story.presentation_profile_transitions[%d]", index)
 		if _, exists := eventIDs[transition.EventID]; !exists {
-			addIssue(path+".event_id", fmt.Sprintf("profile transition refers to unknown event %q", transition.EventID), "use an event_id declared on a location or item-use rule")
+			addIssue(path+".event_id", fmt.Sprintf("profile transition refers to unknown event %q", transition.EventID), "use an event_id declared on a location, pickup, or item-use rule")
 		}
 		if _, exists := transitionEvents[transition.EventID]; exists {
 			addIssue(path+".event_id", fmt.Sprintf("profile transition for event %q is duplicated", transition.EventID), "define at most one profile transition per event")
@@ -1171,6 +1345,11 @@ func cloneStory(source Storyline) Storyline {
 	copy.Inventory = append([]string(nil), source.Inventory...)
 	copy.Journal = append([]string(nil), source.Journal...)
 	copy.QuestFlags = cloneBoolMap(source.QuestFlags)
+	copy.Events = make(map[string]StoryEvent, len(source.Events))
+	for eventID, event := range source.Events {
+		event.GrantItems = append([]string(nil), event.GrantItems...)
+		copy.Events[eventID] = event
+	}
 	copy.Character = cloneCharacter(source.Character)
 	copy.Locations = make(map[string]Location, len(source.Locations))
 	for key, sourceLocation := range source.Locations {

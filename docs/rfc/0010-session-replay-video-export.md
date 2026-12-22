@@ -38,9 +38,19 @@ The video is not a complete record of external MCP clients. It must not capture 
 - The player can cancel an export without changing the source save. Incomplete output is discarded or clearly marked incomplete.
 - The app does not transmit the video, save, or replay timeline. Sharing is a separate player action outside the app's automatic behavior.
 
+### Initial export decisions
+
+- Export the game's own play view as shown by the app during replay, not a separate scene-only layout and not the whole desktop. The app's play view reserves a blank rectangular area where a creator may add prompts or other overlays later. Those external overlays are not part of the exported video.
+- Game text appears as it does in the app's play view. The exporter does not add a separate caption or subtitle track.
+- The player can mute saved audio artifacts or choose their playback volume for export. The app does not add a soundtrack.
+- Use MP4 with H.264 video and AAC audio at 1920x1080 in a 16:9 frame as the YouTube-oriented default.
+- Offer slow, normal, fast, and manual advance-on-click pacing. In manual mode, the current replay view remains on screen until the player clicks; that wait becomes its duration in the exported video.
+- Allow an optional intro or disclaimer before the replay. The player chooses which available elements to include, or skips the intro entirely.
+- Target Windows first for video export. Support on other operating systems follows the platform decisions and validation in [RFC 0012](0012-desktop-platform-support-and-release-validation.md).
+
 ### Privacy and spoilers
 
-A replay video is a new, player-shareable artifact and may reveal scene details or action outcomes. The app should make the selected game's identity clear before export and provide a preview or equivalent content check before finalizing. The exported video must not include hidden engine state, private random audit data, telemetry, filesystem paths, external client prompts/conversations, or model/client memory. The save itself may contain hidden game state; video export must not expose it merely because it is present in the save.
+A replay video is a new, player-shareable artifact and may reveal scene details or action outcomes. Before finalizing, the app must make the selected game's identity clear and provide a preview or equivalent content check. This check is separate from the optional intro: the player may omit the intro without skipping the content check. The exported video must not include hidden engine state, private random audit data, telemetry, filesystem paths, external client prompts/conversations, or model/client memory. The save itself may contain hidden game state; video export must not expose it merely because it is present in the save.
 
 The initial proposal favors no spoiler mode: export only the presentation visible during ordinary play. A future option to intentionally include spoilers would require an explicit selection and clear warning.
 
@@ -66,13 +76,7 @@ A locally generated video gives players a familiar shareable artifact while pres
 
 ## Unresolved questions
 
-- Which app view or layout should the video show: the ordinary play view, a clean scene-only composition, or a player-selectable choice?
-- Should saved action results and game text appear as captions, overlays, or neither?
-- Should an accepted audio artifact be mixed with app-rendered game audio, and what volume/ducking behavior is required?
-- Which output container/codecs and default resolution provide the best platform compatibility without unacceptable packaging or licensing costs?
-- Should the player be able to adjust pacing between recorded events, given that RFC 0006 guarantees order rather than wall-clock timing?
-- What preview, spoiler confirmation, and cancellation behavior is required before export completes?
-- Which platforms and hardware must be supported for the first release?
+No unresolved questions remain.
 
 ## Future possibilities
 
@@ -84,3 +88,4 @@ Future versions could offer selectable layouts, captions, chapters, accessibilit
 - [RFC 0006: Save, Load, and Replay](0006-save-load-and-replay.md)
 - [RFC 0008: Game Application Shell and Player Interface](0008-game-application-shell-and-player-interface.md)
 - [RFC 0009: Player-Facing App Telemetry](0009-player-facing-app-telemetry.md)
+- [RFC 0012: Desktop Platform Support and Release Validation](0012-desktop-platform-support-and-release-validation.md)

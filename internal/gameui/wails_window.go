@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"io/fs"
+	"sync"
 
 	"github.com/PirxDanford/west-of-context/internal/game"
 	"github.com/wailsapp/wails/v2"
@@ -23,7 +24,25 @@ type SessionMetadata struct {
 	StoryID       string `json:"storyId"`
 	StateRevision uint64 `json:"stateRevision"`
 	ActionCount   uint64 `json:"actionCount"`
+	StartedAt     string `json:"startedAt,omitempty"`
+	LastPlayedAt  string `json:"lastPlayedAt,omitempty"`
 }
+
+type LiveAction struct {
+	Number  uint64 `json:"number"`
+	Command string `json:"command"`
+	Outcome string `json:"outcome"`
+	Status  string `json:"status"`
+}
+
+type LiveScene struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Exits       []string `json:"exits,omitempty"`
+	Entities    []string `json:"entities,omitempty"`
+}
+
+const liveActionLimit = 12
 
 type DashboardData struct {
 	Connection      ConnectionStatus `json:"connection"`
@@ -33,6 +52,8 @@ type DashboardData struct {
 	SceneSequence   uint64           `json:"sceneSequence"`
 	View            string           `json:"view"`
 	Session         *SessionMetadata `json:"session,omitempty"`
+	Scene           *LiveScene       `json:"scene,omitempty"`
+	RecentActions   []LiveAction     `json:"recentActions,omitempty"`
 }
 
 type ScenePresentation struct {
@@ -43,10 +64,12 @@ type ScenePresentation struct {
 }
 
 type WailsWindow struct {
-	engine     *game.Engine
-	controller *Controller
-	connection ConnectionActions
-	ctx        context.Context
+	engine       *game.Engine
+	controller   *Controller
+	connection   ConnectionActions
+	ctx          context.Context
+	replayMu     sync.Mutex
+	replayCancel context.CancelFunc
 }
 
 func NewWailsWindow(engine *game.Engine, controller *Controller, connection ConnectionActions) *WailsWindow {
@@ -75,7 +98,10 @@ func (w *WailsWindow) Run() error {
 func (w *WailsWindow) onStartup(ctx context.Context) {
 	w.ctx = ctx
 	w.controller.initializeAudio()
-	w.controller.ShowLibrary()
+	state := w.controller.Snapshot()
+	if state.View != ViewGame || state.GameID == "" {
+		w.controller.ShowLibrary()
+	}
 }
 
 func (w *WailsWindow) onShutdown(context.Context) {
@@ -115,6 +141,38 @@ func (w *WailsWindow) GetDashboardState() DashboardData {
 			StoryID:       context.StoryID,
 			StateRevision: context.StateRevision,
 			ActionCount:   actionCount,
+		}
+		scene := &LiveScene{Name: context.Location.Name, Description: context.Location.Description}
+		for _, exit := range context.Location.Exits {
+			scene.Exits = append(scene.Exits, exit.Direction+": "+exit.Name)
+		}
+		for _, entity := range context.Location.Entities {
+			scene.Entities = append(scene.Entities, entity.Name)
+		}
+		data.Scene = scene
+		if actionCount > 0 {
+			from := uint64(1)
+			if actionCount > liveActionLimit {
+				from = actionCount - liveActionLimit + 1
+			}
+			to := actionCount
+			if actions, err := w.engine.ListGameActions(state.GameID, game.HistoryQuery{From: &from, To: &to}); err == nil {
+				for i := len(actions) - 1; i >= 0; i-- {
+					data.RecentActions = append(data.RecentActions, LiveAction{
+						Number:  actions[i].ActionNumber,
+						Command: actions[i].Command,
+						Outcome: actions[i].Outcome,
+						Status:  string(actions[i].Status),
+					})
+				}
+			}
+		}
+		for _, summary := range w.engine.ListGames() {
+			if summary.ID == context.GameID {
+				data.Session.StartedAt = summary.CreatedAt
+				data.Session.LastPlayedAt = summary.UpdatedAt
+				break
+			}
 		}
 	}
 	return data
@@ -161,6 +219,16 @@ func (w *WailsWindow) RotatePairingToken() error {
 	}
 	if err := w.connection.RotateToken(); err != nil {
 		return errors.New("could not rotate the pairing token; check the OS credential store")
+	}
+	return nil
+}
+
+func (w *WailsWindow) SetMCPPort(port int) error {
+	if w.connection.SetPort == nil {
+		return errors.New("MCP port controls are unavailable")
+	}
+	if err := w.connection.SetPort(port); err != nil {
+		return errors.New("could not use that port; it may be in use. The previous port is unchanged")
 	}
 	return nil
 }

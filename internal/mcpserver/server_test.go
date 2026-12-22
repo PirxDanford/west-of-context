@@ -31,7 +31,7 @@ func TestMCPToolsStartGameMoveAndReadContextAndHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools() error = %v", err)
 	}
-	for _, name := range []string{"start_game", "list_games", "get_storyline_presentation_profiles", "get_game_context", "get_game_options", "set_game_options", "save_game", "load_game", "move", "interact", "talk", "use_item", "list_game_actions", "get_game_action", "list_game_media", "get_game_media"} {
+	for _, name := range []string{"start_game", "list_games", "get_storyline_presentation_profiles", "get_game_context", "get_game_options", "set_game_options", "save_game", "load_game", "move", "interact", "take_item", "talk", "use_item", "list_game_actions", "get_game_action", "list_game_media", "get_game_media"} {
 		if !hasTool(tools.Tools, name) {
 			t.Errorf("MCP server did not advertise tool %q", name)
 		}
@@ -191,6 +191,32 @@ func TestMCPSceneResourceIncludesStorySpatialRelationsAndPerspectives(t *testing
 	}
 }
 
+func TestMCPTakeItemAddsInventoryAndStopsOfferingPickup(t *testing.T) {
+	story := testStory()
+	location := story.Locations["hall"]
+	location.Entities = []game.Entity{{ID: "coin", Name: "Silver coin", Visible: true, PickupItem: "silver-coin"}}
+	story.Locations["hall"] = location
+	engine := game.NewEngine("1.4.0")
+	server := New(engine, "0.3.0", map[string]game.Storyline{"demo": story})
+	clientSession := connectTestClient(t, server)
+	started := callTool[game.GameSummary](t, clientSession, "start_game", map[string]any{"story_id": "demo"})
+
+	context := callTool[game.GameContext](t, clientSession, "get_game_context", map[string]any{"game_id": started.ID})
+	if len(context.Location.Entities) != 1 || !context.Location.Entities[0].CanPickUp {
+		t.Fatalf("initial entities = %#v, want the coin available to pick up", context.Location.Entities)
+	}
+	pickedUp := callTool[game.ActionResult](t, clientSession, "take_item", map[string]any{
+		"game_id": started.ID, "target_id": "coin",
+	})
+	if pickedUp.Status != game.ActionApplied {
+		t.Fatalf("take_item result = %#v, want applied", pickedUp)
+	}
+	context = callTool[game.GameContext](t, clientSession, "get_game_context", map[string]any{"game_id": started.ID})
+	if context.Location.Entities[0].CanPickUp || len(context.Inventory) != 1 || context.Inventory[0] != "silver-coin" {
+		t.Fatalf("context after pickup = %#v, want coin unavailable and in inventory", context)
+	}
+}
+
 func TestMCPUseItemReturnsAndRecordsPublicCheck(t *testing.T) {
 	engine := game.NewEngine("0.2.0")
 	story := testStory()
@@ -323,8 +349,8 @@ func TestMCPCommittedActionPersistenceFailureHasStructuredRecoveryHint(t *testin
 }
 
 func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
-	engine := game.NewEngine("1.0.0")
-	library, err := storylib.New(t.TempDir(), "1.0.0")
+	engine := game.NewEngine(game.CurrentGameVersion)
+	library, err := storylib.New(t.TempDir(), game.CurrentGameVersion)
 	if err != nil {
 		t.Fatalf("storylib.New() error = %v", err)
 	}
@@ -333,8 +359,8 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	}
 	ui := gameui.NewController()
 	server := NewWithLibrary(engine, "1.0.0", library, ui)
-	if ui.Snapshot().StorylineCount != 2 {
-		t.Fatalf("initial UI storyline count = %d, want 2", ui.Snapshot().StorylineCount)
+	if ui.Snapshot().StorylineCount != 4 {
+		t.Fatalf("initial UI storyline count = %d, want 4", ui.Snapshot().StorylineCount)
 	}
 	clientSession := connectTestClient(t, server)
 
@@ -352,7 +378,7 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	for _, story := range listed.Stories {
 		storyIDs[story.ID] = true
 	}
-	if len(listed.Stories) != 2 || !storyIDs[storylib.DefaultDemoStoryID] || !storyIDs[storylib.DefaultStoryID] || len(listed.Unavailable) != 0 {
+	if len(listed.Stories) != 4 || !storyIDs[storylib.DefaultDemoStoryID] || !storyIDs[storylib.DefaultStoryID] || !storyIDs[storylib.DecayOrbitStoryID] || !storyIDs[storylib.DawnbellStoryID] || len(listed.Unavailable) != 0 {
 		t.Fatalf("list_storylines result = %#v", listed)
 	}
 
@@ -376,15 +402,15 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	if !preview.Valid || preview.Story == nil || preview.Story.ID != storyID {
 		t.Fatalf("preview_story_import result = %#v", preview)
 	}
-	if len(library.List().Stories) != 2 {
+	if len(library.List().Stories) != 4 {
 		t.Fatal("preview changed the installed story library")
 	}
 	installed := callTool[storyImportPreview](t, clientSession, "install_storyline", arguments)
 	if !installed.Valid || installed.Story == nil || installed.Story.ID != storyID {
 		t.Fatalf("install_storyline result = %#v", installed)
 	}
-	if ui.Snapshot().StorylineCount != 3 {
-		t.Fatalf("UI storyline count after install = %d, want 3", ui.Snapshot().StorylineCount)
+	if ui.Snapshot().StorylineCount != 5 {
+		t.Fatalf("UI storyline count after install = %d, want 5", ui.Snapshot().StorylineCount)
 	}
 	duplicate, err := clientSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "install_storyline", Arguments: arguments})
 	if err != nil || !duplicate.IsError {
@@ -398,8 +424,8 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	if !removed.Removed || removed.StoryID != storyID {
 		t.Fatalf("remove_storyline result = %#v", removed)
 	}
-	if ui.Snapshot().StorylineCount != 2 {
-		t.Fatalf("UI storyline count after remove = %d, want 2", ui.Snapshot().StorylineCount)
+	if ui.Snapshot().StorylineCount != 4 {
+		t.Fatalf("UI storyline count after remove = %d, want 4", ui.Snapshot().StorylineCount)
 	}
 	if _, err := engine.GetGameContext(started.ID); err != nil {
 		t.Fatalf("running game after package removal error = %v", err)
@@ -413,8 +439,8 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 }
 
 func TestMCPStartGameSelectsAuthoredPresentationProfile(t *testing.T) {
-	engine := game.NewEngine("1.0.0")
-	library, err := storylib.New(t.TempDir(), "1.0.0")
+	engine := game.NewEngine(game.CurrentGameVersion)
+	library, err := storylib.New(t.TempDir(), game.CurrentGameVersion)
 	if err != nil {
 		t.Fatalf("storylib.New() error = %v", err)
 	}
@@ -499,6 +525,50 @@ func TestMCPDisplaysClientImageForCurrentRevision(t *testing.T) {
 	}
 	if !stale.IsError {
 		t.Fatal("display_game_image accepted an image for an outdated state revision")
+	}
+}
+
+func TestMCPDisplaysClientImageFromPath(t *testing.T) {
+	engine := game.NewEngine("1.4.0")
+	ui := gameui.NewController()
+	server := NewWithUI(engine, "0.3.0", map[string]game.Storyline{"demo": testStory()}, ui)
+	clientSession := connectTestClient(t, server)
+	started := callTool[game.GameSummary](t, clientSession, "start_game", map[string]any{"story_id": "demo"})
+	gameContext := callTool[game.GameContext](t, clientSession, "get_game_context", map[string]any{"game_id": started.ID})
+	imageData := testPNG(t)
+	imagePath := filepath.Join(t.TempDir(), "scene.png")
+	if err := os.WriteFile(imagePath, imageData, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	info := callTool[displayGameImageInfo](t, clientSession, "display_game_image", map[string]any{
+		"game_id": started.ID, "state_revision": gameContext.StateRevision, "image_path": imagePath,
+	})
+	if !info.Displayed || info.MIMEType != "image/png" || info.Width != 2 || info.Height != 2 {
+		t.Fatalf("display_game_image(path) result = %#v", info)
+	}
+	shownImage, ok := ui.GetSceneImage(started.ID)
+	if !ok || !bytes.Equal(shownImage.Data, imageData) {
+		t.Fatalf("native UI image = %#v, want file contents", shownImage)
+	}
+
+	textPath := filepath.Join(t.TempDir(), "notes.txt")
+	if err := os.WriteFile(textPath, []byte("not an image"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for name, args := range map[string]map[string]any{
+		"relative path":  {"image_path": "scene.png"},
+		"non-image file": {"image_path": textPath},
+		"missing file":   {"image_path": filepath.Join(t.TempDir(), "missing.png")},
+		"both sources":   {"image_path": imagePath, "image_base64": base64.StdEncoding.EncodeToString(imageData)},
+		"no source":      {},
+		"mime mismatch":  {"image_path": imagePath, "mime_type": "image/jpeg"},
+	} {
+		args["game_id"], args["state_revision"] = started.ID, gameContext.StateRevision
+		result, err := clientSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "display_game_image", Arguments: args})
+		if err != nil || !result.IsError {
+			t.Fatalf("display_game_image(%s) = (%#v, %v), want tool error", name, result, err)
+		}
 	}
 }
 

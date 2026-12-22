@@ -183,7 +183,7 @@ func (l *Library) Get(storyID string) (game.Storyline, error) {
 		return game.Storyline{}, fmt.Errorf("storyline %q is unavailable: %s", storyID, issues[0].Message)
 	}
 	if manifest.StoryID != storyID {
-		return game.Storyline{}, errors.New("package filename does not match its story ID")
+		return game.Storyline{}, errors.New("package identity does not match its story ID")
 	}
 	return story, nil
 }
@@ -442,9 +442,8 @@ func (l *Library) prepare(sourceJSON string, uploads []AssetInput) (Manifest, ga
 			manifest.StoryFormatVersion = game.StorylineFormatVersion
 		}
 	}
-	storySchemaVersion, storySchemaErr := semver.StrictNewVersion(manifest.StoryFormatVersion)
-	if storySchemaErr != nil || storySchemaVersion.Major() != 1 {
-		add("manifest.story_format_version", "embedded storyline schema major version is unsupported", "provide a supported 1.x schema version")
+	if !supportsStoryFormatVersion(manifest.StoryFormatVersion) {
+		add("manifest.story_format_version", "embedded storyline schema version is unsupported", "use a supported schema version such as 1.1.0")
 	}
 	if _, err := semver.StrictNewVersion(manifest.MinimumGameVersion); err != nil {
 		add("manifest.minimum_game_version", "minimum game version must use SemVer", "provide a version such as 1.0.0")
@@ -467,6 +466,12 @@ func (l *Library) prepare(sourceJSON string, uploads []AssetInput) (Manifest, ga
 	}
 	if !supportsScenePerspectiveFields(manifest.StoryFormatVersion) && hasScenePerspectiveFields(story) {
 		add("story", "spatial relations and scene perspectives require storyline schema 1.0.0 or newer", "upgrade manifest.story_format_version to 1.0.0 or remove the scene perspective fields")
+	}
+	if !supportsAcquisitionFields(manifest.StoryFormatVersion) && hasAcquisitionFields(story) {
+		add("story", "item pickup and event rewards require storyline schema 1.1.0 or newer", "upgrade manifest.story_format_version to 1.1.0 or remove the item acquisition fields")
+	}
+	if hasAcquisitionFields(story) && !minimumGameVersionSupportsAcquisition(manifest.MinimumGameVersion) {
+		add("manifest.minimum_game_version", "item pickup and event rewards require game version 1.1.0 or newer", "set minimum_game_version to 1.1.0 or remove the item acquisition fields")
 	}
 	manifest.FormatVersion = PackageFormatVersion
 	if strings.TrimSpace(manifest.Title) == "" || strings.TrimSpace(manifest.Title) != manifest.Title {
@@ -603,9 +608,8 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 	if manifest.StoryFormatVersion == "" {
 		manifest.StoryFormatVersion = manifest.FormatVersion
 	}
-	storySchemaVersion, storySchemaErr := semver.StrictNewVersion(manifest.StoryFormatVersion)
-	if storySchemaErr != nil || storySchemaVersion.Major() != 1 {
-		add("embedded storyline schema major version is unsupported")
+	if !supportsStoryFormatVersion(manifest.StoryFormatVersion) {
+		add("embedded storyline schema version is unsupported")
 	}
 	if !supportsCheckFields(manifest.StoryFormatVersion) && hasItemUseChecks(story) {
 		add("storyline schema does not support check-bearing item-use rules")
@@ -615,6 +619,12 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 	}
 	if !supportsScenePerspectiveFields(manifest.StoryFormatVersion) && hasScenePerspectiveFields(story) {
 		add("storyline schema does not support spatial relations or scene perspectives")
+	}
+	if !supportsAcquisitionFields(manifest.StoryFormatVersion) && hasAcquisitionFields(story) {
+		add("storyline schema does not support item pickup or event rewards")
+	}
+	if hasAcquisitionFields(story) && !minimumGameVersionSupportsAcquisition(manifest.MinimumGameVersion) {
+		add("item pickup or event rewards require minimum game version 1.1.0")
 	}
 	if _, err := semver.StrictNewVersion(manifest.StoryVersion); err != nil {
 		add("story version is not valid SemVer")
@@ -627,8 +637,8 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 	if strings.TrimSpace(manifest.Title) == "" || strings.TrimSpace(manifest.Language) == "" {
 		add("manifest title and language are required")
 	}
-	if !storyIDPattern.MatchString(manifest.StoryID) || displayName != manifest.StoryID+PackageExtension {
-		add("package filename does not match a lowercase UUID v4 story ID")
+	if !storyIDPattern.MatchString(manifest.StoryID) || !strings.EqualFold(filepath.Ext(displayName), PackageExtension) {
+		add("package must have a .wocstory filename and a lowercase UUID v4 story ID")
 	}
 	if manifest.StoryVersion != story.Version || manifest.StoryID != story.ID || manifest.Title != story.Title {
 		add("manifest identity does not match story.json")
@@ -809,6 +819,39 @@ func supportsPresentationProfileFields(formatVersion string) bool {
 func supportsScenePerspectiveFields(formatVersion string) bool {
 	supported, valid := versionAtLeast(formatVersion, "1.0.0")
 	return valid && supported
+}
+
+func supportsAcquisitionFields(formatVersion string) bool {
+	supported, valid := versionAtLeast(formatVersion, "1.1.0")
+	return valid && supported
+}
+
+func supportsStoryFormatVersion(formatVersion string) bool {
+	schema, err := semver.StrictNewVersion(formatVersion)
+	if err != nil {
+		return false
+	}
+	current, err := semver.StrictNewVersion(game.StorylineFormatVersion)
+	return err == nil && schema.Major() == current.Major() && !schema.GreaterThan(current)
+}
+
+func minimumGameVersionSupportsAcquisition(minimumVersion string) bool {
+	supported, valid := versionAtLeast(minimumVersion, "1.1.0")
+	return valid && supported
+}
+
+func hasAcquisitionFields(story game.Storyline) bool {
+	if len(story.Events) > 0 {
+		return true
+	}
+	for _, location := range story.Locations {
+		for _, entity := range location.Entities {
+			if entity.PickupItem != "" || entity.PickupEventID != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func hasScenePerspectiveFields(story game.Storyline) bool {

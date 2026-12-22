@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // EnablePersistence restores locally saved games and enables automatic snapshots.
@@ -42,12 +43,15 @@ func (e *Engine) EnablePersistence(root string) error {
 		if _, err := e.importSave(data, id, false); err != nil {
 			return fmt.Errorf("restore game save %q: %w", entry.Name(), err)
 		}
+		if info, err := entry.Info(); err == nil {
+			e.backfillGameTimes(id, info.ModTime())
+		}
 		migrated, err := e.ExportSave(id)
 		if err != nil {
 			return fmt.Errorf("convert game save %q: %w", entry.Name(), err)
 		}
 		if !bytes.Equal(data, migrated) {
-			if err := e.persistGame(id); err != nil {
+			if err := e.writeGameSave(id); err != nil {
 				return fmt.Errorf("persist converted game save %q: %w", entry.Name(), err)
 			}
 		}
@@ -86,7 +90,37 @@ func (e *Engine) DeleteGame(gameID string) error {
 	return nil
 }
 
+// backfillGameTimes gives saves written before session timestamps existed the file's modification time.
+func (e *Engine) backfillGameTimes(gameID string, modified time.Time) {
+	instance, err := e.game(gameID)
+	if err != nil {
+		return
+	}
+	modified = modified.UTC().Truncate(time.Second)
+	instance.mu.Lock()
+	if instance.updatedAt.IsZero() {
+		instance.updatedAt = modified
+	}
+	if instance.createdAt.IsZero() {
+		instance.createdAt = instance.updatedAt
+	}
+	instance.mu.Unlock()
+}
+
+// persistGame records a state change: it stamps the session as just played, then writes the save.
 func (e *Engine) persistGame(gameID string) error {
+	if instance, err := e.game(gameID); err == nil {
+		instance.mu.Lock()
+		instance.updatedAt = time.Now().UTC().Truncate(time.Second)
+		if instance.createdAt.IsZero() {
+			instance.createdAt = instance.updatedAt
+		}
+		instance.mu.Unlock()
+	}
+	return e.writeGameSave(gameID)
+}
+
+func (e *Engine) writeGameSave(gameID string) error {
 	e.mu.RLock()
 	root := e.persistenceDir
 	e.mu.RUnlock()

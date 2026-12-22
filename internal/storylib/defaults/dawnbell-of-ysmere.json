@@ -1,0 +1,2593 @@
+{
+ "manifest": {
+  "format_version": "1.0.0",
+  "story_id": "d2f8a6c1-93b7-4e5a-8c0d-3a71b94e2f58",
+  "story_version": "1.0.0",
+  "title": "The Dawnbell of Ysmere",
+  "language": "en",
+  "story_format_version": "1.1.0",
+  "minimum_game_version": "1.1.0",
+  "author": "West of Context",
+  "source": "Built-in storyline",
+  "attribution": "Original scenario for West of Context",
+  "license": "CC0-1.0"
+ },
+ "story": {
+  "id": "d2f8a6c1-93b7-4e5a-8c0d-3a71b94e2f58",
+  "version": "1.0.0",
+  "title": "The Dawnbell of Ysmere",
+  "start_location": "a_green",
+  "inventory": [
+   "gravemourn"
+  ],
+  "journal": [
+   "Ysmere fell to salt and silence. The Drowned Star, Yth-Orrun, dreams beneath the sea, and its dreaming drowns the world a little more each night.",
+   "The Dawnbell, which rang the first morning, is cracked. Five tones of it, Hearth, Root, Tide, Forge and Sky, still sound in five hidden places. Gather them, forge the bell anew, and ring the Star back into gentle sleep.",
+   "Your runesword Gravemourn hungers. Seven hundred years of stolen souls whisper in its steel. You are the last prince of a cursed line, and you have arrived in the village of Emberhollow, wounded and alone."
+  ],
+  "quest_flags": {
+   "elder_blessing": false,
+   "wanderer_fed": false,
+   "lanterns_oiled": false,
+   "lanterns_lit": false,
+   "key_found": false,
+   "ilsabet_allied": false,
+   "barrow_open": false,
+   "lightseed_taken": false,
+   "ferry_paid": false,
+   "fog_parted": false,
+   "witch_helped": false,
+   "priest_calmed": false,
+   "choir_deafened": false,
+   "tide_won": false,
+   "dwarf_gate_open": false,
+   "mine_cleared": false,
+   "forge_lit": false,
+   "brannoch_allied": false,
+   "ledge_crossed": false,
+   "egg_wrapped": false,
+   "dragon_allied": false,
+   "ghost_blessed": false,
+   "blade_pact": false,
+   "anvil_hearth": false,
+   "anvil_root": false,
+   "anvil_tide": false,
+   "anvil_forge": false,
+   "anvil_sky": false,
+   "dawnbell_forged": false,
+   "salt_gate_open": false,
+   "knights_defeated": false,
+   "truth_known": false,
+   "maelthar_redeemed": false,
+   "star_sleeps": false,
+   "morning_comes": false
+  },
+  "character": {
+   "name": "Kaedrin Vael, Prince of Ashes",
+   "attributes": {
+    "might": 6,
+    "sorcery": 9,
+    "will": 5,
+    "hunger": 3
+   },
+   "status": [
+    "Wounded",
+    "Bound to Gravemourn",
+    "Last of the line of Ysmere"
+   ]
+  },
+  "events": {
+   "a_green.elder.tone_hearth": {
+    "grant_items": [
+     "elders_map"
+    ]
+   },
+   "a_tavern.stranger.bread": {
+    "grant_items": [
+     "lantern_wick"
+    ]
+   },
+   "a_chapel.lanterns.lantern_wick": {
+    "grant_items": [
+     "tone_hearth"
+    ]
+   },
+   "b_ford.silt.hook_pole": {
+    "grant_items": [
+     "barrow_key"
+    ]
+   },
+   "b_glade.ilsabet.tone_root": {
+    "grant_items": [
+     "sister_lantern"
+    ]
+   },
+   "b_heartwood.spirit_tree.lightseed": {
+    "grant_items": [
+     "tone_root"
+    ]
+   },
+   "c_isle.nenna.heron_feather": {
+    "grant_items": [
+     "wax_plugs",
+     "salt_charm"
+    ]
+   },
+   "c_bellwell.niche.salt_charm": {
+    "grant_items": [
+     "tone_tide"
+    ]
+   },
+   "d_mine.collapse.pickaxe": {
+    "grant_items": [
+     "ember_core"
+    ]
+   },
+   "d_heartforge.heartforge.ember_core": {
+    "grant_items": [
+     "tone_forge"
+    ]
+   },
+   "d_vault.plinth.tone_forge": {
+    "grant_items": [
+     "dawn_hammer"
+    ]
+   },
+   "e_nest.egg_hollow.frost_cloak": {
+    "grant_items": [
+     "dragon_egg"
+    ]
+   },
+   "e_cave.sythariel.dragon_egg": {
+    "grant_items": [
+     "tone_sky"
+    ]
+   },
+   "f_anvil.dawn_anvil.dawn_hammer": {
+    "grant_items": [
+     "dawnbell"
+    ]
+   },
+   "g_library.journal.psalter_page": {
+    "grant_items": [
+     "lullaby_verse"
+    ]
+   }
+  },
+  "presentation_profiles": [
+   {
+    "id": "chronicle",
+    "label": "Chronicle",
+    "narration_intensity": "epic",
+    "voice_style": "resonant, old-world",
+    "visual_style": "Rosa Bonheur meets Tolkien: painterly, naturalist high fantasy",
+    "author_guidance": "Write as a classical high-fantasy chronicle: grave, lyrical, hopeful at the edges. Describe sorrow and danger without graphic gore. Never contradict the scene text. SCENE IMAGES: paint every scene as a rich oil painting in the spirit of Rosa Bonheur meeting J.R.R. Tolkien: monumental landscapes, anatomically faithful animals and weathered figures, earthy umber, moss, slate and gold light, soft atmospheric depth, visible brushwork, a lone small figure for scale, ancient trees, ruins and weather as characters. No text, no UI, no modern objects. Prefer a generated raster image (display_game_image, 16:9) over a simple SVG; keep the same palette and painterly look in every scene."
+   },
+   {
+    "id": "dread",
+    "label": "Dread",
+    "narration_intensity": "ominous",
+    "voice_style": "hushed",
+    "visual_style": "Bonheur-Tolkien oil painting drained to pale, drowned cosmic dread",
+    "author_guidance": "Emphasise cosmic indifference, vastness and quiet despair, in the spirit of cosmic horror. Do not add monsters or events not in the scene text, and keep a faint thread of hope alive. SCENE IMAGES: keep the Rosa Bonheur meets Tolkien oil-painting craft, but drain the palette to cold salt-greys, bruised teal and sickly pearl; vast empty skies and seas, tiny figures, impossible scale, one warm point of light as the thread of hope. No gore, no text, no UI. Prefer a generated raster image (display_game_image, 16:9) over a simple SVG."
+   }
+  ],
+  "default_presentation_profile_id": "chronicle",
+  "allow_presentation_profile_selection": true,
+  "presentation_profile_transitions": [
+   {
+    "event_id": "enter-drowned-nave",
+    "profile_id": "dread"
+   },
+   {
+    "event_id": "dawn-breaks",
+    "profile_id": "chronicle"
+   }
+  ],
+  "locations": {
+   "a_green": {
+    "id": "a_green",
+    "name": "Emberhollow Green",
+    "description": "Grey dawn over a village that has forgotten how to hope. Smoke rises from only half the chimneys. To the north the Chapel of Seven Lanterns leans on its buttresses; to the west the smithy breathes red; east is the Gilded Lantern tavern and south the orchard lane. The sea, which was three days' ride away a year ago, is now a pale line at the edge of the sky. Every night it comes a little closer.",
+    "exits": {
+     "west": "a_smithy",
+     "east": "a_tavern",
+     "south": "a_orchard",
+     "north": "a_chapel"
+    },
+    "entities": [
+     {
+      "id": "blade",
+      "name": "Gravemourn, your black runesword",
+      "visible": true,
+      "description": "The blade lies sheathed at your hip, cold as a drowned man's hand. Runes crawl along the fuller when you do not look at them. It was your father's, and his father's, and the first of your line to forge it paid for its edge with souls. It whispers in a voice like paper in a candle flame. You could ask about: hunger, past, rest, star.",
+      "dialogue": [
+       {
+        "topic": "hunger",
+        "response": "GRAVEMOURN: 'We ate well at the siege of Hesk. We ate better at Ysmere's fall. Feed me, little prince, and I will carry you through any wall. Starve me, and you will find how heavy a sword can be.'"
+       },
+       {
+        "topic": "past",
+        "response": "GRAVEMOURN: 'Seven hundred years of kings, and not one asked what I wanted. You are the first who looks at me as if I might have an answer.'"
+       },
+       {
+        "topic": "rest",
+        "response": "GRAVEMOURN: 'Rest? A sword that rests is a poker for the fire. Do you think there is a quiet at the end of this road? The Drowned Star does not sleep. Why should I?'"
+       },
+       {
+        "topic": "star",
+        "response": "GRAVEMOURN: 'It is older than the sea and has no name that can be spoken. When it dreams, tides rise and good men leap from cliffs. Everything in this world is a dream it forgot to finish.'"
+       }
+      ]
+     },
+     {
+      "id": "elder",
+      "name": "Elder Maud",
+      "visible": true,
+      "description": "A tiny, fierce woman in a blue shawl. She has buried three husbands and a daughter in the last year, and has no patience left for strangers or for princes. You could ask about: welcome, tides, bell, gate.",
+      "dialogue": [
+       {
+        "topic": "welcome",
+        "response": "'You come with a drowned king's sword and a face like a ghost's. If you are here to bring us more ill luck, go. If you are here to end the tides, you're welcome to my fire.'"
+       },
+       {
+        "topic": "tides",
+        "response": "'The sea took the Kilne mill in spring, and the Marsh road in summer. Folk say the water rises on the nights the bell-ghost cries. Old Orrin at the tavern can tell you more than I can.'"
+       },
+       {
+        "topic": "bell",
+        "response": "'The Dawnbell was the greatest work of the old Ysmerene smiths. It rang the first morning. When it cracked, the night grew longer. Five tones of it still sound in five hidden places, they say. I have never believed it. I never believed in much, until now.'"
+       },
+       {
+        "topic": "gate",
+        "response": "'The Hollow Gate is closed to strangers. Bring me proof that you are no idler: the Tone of Hearth, in the chapel. If the lanterns can be lit again, I will bless you.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "tone_hearth",
+        "outcome": "Maud holds the Tone of Hearth in her palm until the room warms around it. She tells the warden to open the Hollow Gate and presses an old, folded map into your hands. 'Walk east, Prince of Ashes. Do not let it kill you.'",
+        "journal_fact": "Elder Maud blessed your journey. The Hollow Gate is open.",
+        "quest_flag": "elder_blessing",
+        "event_id": "a_green.elder.tone_hearth"
+       }
+      ]
+     },
+     {
+      "id": "well",
+      "name": "Village well",
+      "visible": true,
+      "description": "A stone well. The water, when drawn, is faintly salt. Children refuse to drink it. You could ask about: salt.",
+      "dialogue": [
+       {
+        "topic": "salt",
+        "response": "The well tastes of the sea even though the sea is leagues away. Something in the deep dreams and the earth leaks its dreams."
+       }
+      ]
+     },
+     {
+      "id": "notice",
+      "name": "Nailed notice",
+      "visible": true,
+      "description": "A black-edged notice nailed to the post: 'THE KING'S MEN HAVE FLED SOUTH. THE LORD-REGENT MAELTHAR HAS PROMISED PEACE FOR THOSE WHO KNEEL AT SALT.' Someone has scratched out the last words."
+     }
+    ]
+   },
+   "a_smithy": {
+    "id": "a_smithy",
+    "name": "Hob's Smithy",
+    "description": "A low forge, crowded with half-mended ploughshares. Everything has been painted with a soot-black paste against the wet, whispering fog that now creeps up from the coast. A big man with a bandaged hand looks up and then away from your sword.",
+    "exits": {
+     "east": "a_green"
+    },
+    "entities": [
+     {
+      "id": "hob",
+      "name": "Hob the smith",
+      "visible": true,
+      "description": "A broad man with a burned apron and tired eyes. His hands shake whenever he sets down his tongs. You could ask about: brother, sword, sigil.",
+      "dialogue": [
+       {
+        "topic": "brother",
+        "response": "'My brother Brannoch went under the Frostspine as a boy, to learn the true craft. Hasn't written in thirty years. Said he'd come home when he made something worth hearing. If you go that way, give him this.'"
+       },
+       {
+        "topic": "sword",
+        "response": "'That's no honest steel. It hums. I won't touch it, prince or no. But I'll mend your boots, and I'll trade you something for a favour.'"
+       },
+       {
+        "topic": "sigil",
+        "response": "'The iron sigil is the dwarf-gate token. My brother left it with me. If you reach the Frostspine, show it to the gate-rune. It will know you.'"
+       }
+      ]
+     },
+     {
+      "id": "oil_barrel",
+      "name": "Barrel of lamp oil",
+      "visible": true,
+      "description": "A barrel of clear, sweet-smelling lamp oil. Hob says: 'Take a flask. The chapel's lamps need it.'",
+      "pickup_item": "lamp_oil"
+     },
+     {
+      "id": "sigil_hook",
+      "name": "Hook with an iron sigil",
+      "visible": true,
+      "description": "An iron medallion hung from a hook on the wall, engraved with a hammer and a mountain. Hob nods when you look at it.",
+      "pickup_item": "iron_sigil"
+     }
+    ]
+   },
+   "a_tavern": {
+    "id": "a_tavern",
+    "name": "The Gilded Lantern",
+    "description": "A smoky taproom, half empty. Men drink alone. Over the hearth hangs a gilt lantern with no flame, its glass cracked. A hooded old man writes in a book at the corner table; a hungry stranger watches the baker's tray from beside the door.",
+    "exits": {
+     "west": "a_green",
+     "east": "a_gate"
+    },
+    "entities": [
+     {
+      "id": "orrin",
+      "name": "Orrin the hermit",
+      "visible": true,
+      "description": "An old man in a grey hood, his ink-stained fingers shaking. He writes in a book bound in sharkskin. The pages smell of brine. You could ask about: prophecy, chronicle, star, five.",
+      "dialogue": [
+       {
+        "topic": "prophecy",
+        "response": "'When the Bell is cracked and the Star awakes, a prince of ash with a hungry blade shall gather the Five and ring the Morning. That is what the Chronicle says. I wrote it down myself, long ago, and have regretted it every night since.'"
+       },
+       {
+        "topic": "chronicle",
+        "response": "'The Chronicle is the book of the Seven Lanterns. Six of the Sisters are gone. One remains in the Thornwold: Ilsabet. Find her if you want to learn the weave of light.'"
+       },
+       {
+        "topic": "star",
+        "response": "'It is called Yth-Orrun in the old tongue. A star that fell and did not die. Beneath the sea at the world's end it dreams, and every dream is a drowned city. Regent Maelthar went to speak with it. He came back with salt in his eyes and a smile that never moved.'"
+       },
+       {
+        "topic": "five",
+        "response": "'Five shards. Hearth in the chapel. Root in the heartwood. Tide in the drowned bell-well. Forge in the dwarf-halls. Sky in the dragon's keeping. Without all five there is no ringing, and without ringing there is no morning.'"
+       }
+      ]
+     },
+     {
+      "id": "stranger",
+      "name": "Hungry stranger",
+      "visible": true,
+      "description": "A thin traveller with fever-bright eyes and a ragged cloak patched with lantern-wicks. He stares at the bakery tray. You could ask about: story.",
+      "dialogue": [
+       {
+        "topic": "story",
+        "response": "'I was a Lantern-Brother once. The Sisters taught us to read light. Then the sea came, and the Order scattered. I kept the wicks. They are all I have.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "bread",
+        "outcome": "The stranger tears the loaf with shaking hands and eats in three huge bites. Then, with tears on his face, he slides a bundle of braided lantern-wicks across the table. 'The Brothers' last wicks. Light the chapel, if anyone can.'",
+        "consume": true,
+        "journal_fact": "A former Lantern-Brother gave you the last holy wick.",
+        "quest_flag": "wanderer_fed",
+        "event_id": "a_tavern.stranger.bread"
+       }
+      ]
+     },
+     {
+      "id": "cold_lantern",
+      "name": "The gilt lantern",
+      "visible": true,
+      "description": "A hanging lantern of gold-wash iron, cold and cracked. Someone has scratched a tally of days on the bracket. They end three months ago."
+     }
+    ],
+    "exit_requirements": {
+     "east": [
+      "elder_blessing"
+     ]
+    }
+   },
+   "a_orchard": {
+    "id": "a_orchard",
+    "name": "Orchard Lane and Bakery",
+    "description": "Apple trees stand grey and fruitless. The bakery's shutters are half closed, but the smell of bread still seeps out. A baker's apprentice sweeps ash from a doorstep.",
+    "exits": {
+     "north": "a_green"
+    },
+    "entities": [
+     {
+      "id": "baker",
+      "name": "Bakery apprentice",
+      "visible": true,
+      "description": "A young woman with soot on her cheeks. She sweeps without looking up. You could ask about: bread, fog.",
+      "dialogue": [
+       {
+        "topic": "bread",
+        "response": "'There's still flour. Nobody can afford it. Take a loaf and pay when you can. I've given half of them away anyway.'"
+       },
+       {
+        "topic": "fog",
+        "response": "'The fog smells of salt and wet stone. When it comes, the dogs lie down and will not stand again.'"
+       }
+      ]
+     },
+     {
+      "id": "bread_tray",
+      "name": "Tray of loaves",
+      "visible": true,
+      "description": "A tray of round brown loaves, still warm. The apprentice nods at them.",
+      "pickup_item": "bread"
+     },
+     {
+      "id": "tree",
+      "name": "Grey apple tree",
+      "visible": true,
+      "description": "A tree with grey bark and no fruit. A rope-swing still hangs from a branch, rotting. You could ask about: children.",
+      "dialogue": [
+       {
+        "topic": "children",
+        "response": "The tree has no fruit, but children still gather here at dusk to tell stories. They say a dragon lives on the highest peak and watches over the sea."
+       }
+      ]
+     }
+    ]
+   },
+   "a_chapel": {
+    "id": "a_chapel",
+    "name": "Chapel of Seven Lanterns",
+    "description": "Seven iron lanterns hang in a ring over a plain altar of river stone. Six are cold. Behind the altar, a carving of a great bell, cracked from crown to lip, is half hidden by ivy. The air is damp and sad.",
+    "exits": {
+     "south": "a_green"
+    },
+    "entities": [
+     {
+      "id": "lanterns",
+      "name": "The seven lanterns",
+      "visible": true,
+      "description": "Seven iron lanterns on chains. Six are cold and dry. The seventh gleams faintly with trapped light. Beneath it a plaque reads: 'EVERY FLAME A PRAYER; EVERY PRAYER A BELL.'",
+      "item_uses": [
+       {
+        "item": "lamp_oil",
+        "outcome": "You pour sweet oil into the lanterns one by one. The reservoirs fill. The air smells of lamp-oil and old stone.",
+        "consume": true,
+        "journal_fact": "The chapel lanterns are filled with oil.",
+        "quest_flag": "lanterns_oiled"
+       },
+       {
+        "item": "lantern_wick",
+        "outcome": "You thread the Brothers' wicks into the lanterns and touch the first with a spark from your sleeve. Light runs from lantern to lantern like a held note. At the altar, the carved bell glows, and a shard of white metal slides out of the stone into your palm: the Tone of Hearth.",
+        "consume": true,
+        "journal_fact": "The seven lanterns are lit. You hold the Tone of Hearth.",
+        "quest_flag": "lanterns_lit",
+        "required_quest_flags": [
+         "lanterns_oiled"
+        ],
+        "event_id": "a_chapel.lanterns.lantern_wick"
+       }
+      ]
+     },
+     {
+      "id": "carving",
+      "name": "The carved bell",
+      "visible": true,
+      "description": "A relief of the Dawnbell, split from crown to lip. Beneath it, five shapes: a hearth, a tree, a wave, a hammer, a wing. You could ask about: bellhistory, shapes.",
+      "dialogue": [
+       {
+        "topic": "bellhistory",
+        "response": "Elder Maud said it rang the first morning. Orrin said it was forged in Ysmere, your own city. You feel a twinge of something like homesickness."
+       },
+       {
+        "topic": "shapes",
+        "response": "Hearth, Root, Tide, Forge, Sky: five tones, five places. Whoever carved this knew the route you must take."
+       }
+      ]
+     },
+     {
+      "id": "sister_maren",
+      "name": "Sister Maren",
+      "visible": true,
+      "description": "A frail Lantern-Sister, her cheeks stained with lamp-soot. She tends the altar though nothing remains to tend. You could ask about: order, despair, ilsabet.",
+      "dialogue": [
+       {
+        "topic": "order",
+        "response": "'There were forty Sisters once. Light is a language, Prince. We spoke it and the world listened. Then the Star began to dream, and the language began to fail.'"
+       },
+       {
+        "topic": "despair",
+        "response": "'You will meet things that cannot be fought, only endured. Sing when you are afraid. The Star hates singing.'"
+       },
+       {
+        "topic": "ilsabet",
+        "response": "'Ilsabet of the Thornwold is the last Sister who still weaves. She will test you. She tests everyone.'"
+       }
+      ]
+     }
+    ]
+   },
+   "a_gate": {
+    "id": "a_gate",
+    "name": "The Hollow Gate",
+    "description": "A timber palisade gapes where the King's Road passes east into the woods of Thornwold. Beyond it a pale mist lies like a held breath. The warden refuses to let anyone pass without the Elder's word.",
+    "exits": {
+     "west": "a_tavern",
+     "east": "b_road"
+    },
+    "entities": [
+     {
+      "id": "warden",
+      "name": "Gate warden",
+      "visible": true,
+      "description": "A grizzled man with a spear and a bad leg. He watches the road. You could ask about: road, woods.",
+      "dialogue": [
+       {
+        "topic": "road",
+        "response": "'The King's Road runs through Thornwold to the Greywater, then the Frostspine, and nowhere good after that.'"
+       },
+       {
+        "topic": "woods",
+        "response": "'The wood used to sing. Now it holds its breath.'"
+       }
+      ]
+     },
+     {
+      "id": "mist",
+      "name": "The grey mist",
+      "visible": true,
+      "description": "A creeping fog at the palisade's edge. It carries a taste of salt and iron and the distant sound of something very large breathing."
+     }
+    ]
+   },
+   "b_road": {
+    "id": "b_road",
+    "name": "King's Road, Thornwold Verge",
+    "description": "The road narrows under black firs. A burned wagon lies tipped in the ditch. Whispers move in the branches. The mist clings to the underbrush. To the east a track leads to a river ford; to the south, a thin path winds into a glade.",
+    "exits": {
+     "west": "a_gate",
+     "east": "b_ford",
+     "south": "b_glade"
+    },
+    "entities": [
+     {
+      "id": "wagon",
+      "name": "Burned wagon",
+      "visible": true,
+      "description": "A merchant's wagon, blackened. A long hooked pole lies half under the axle. You could ask about: fire.",
+      "pickup_item": "hook_pole",
+      "dialogue": [
+       {
+        "topic": "fire",
+        "response": "The wagon was burned by something that left no footprints. The ash is wet."
+       }
+      ]
+     },
+     {
+      "id": "signpost",
+      "name": "Signpost",
+      "visible": true,
+      "description": "A signpost with three arms: FORD (east), SISTERS' GLADE (south), HOLLOW GATE (west). A fourth arm has been wrenched off."
+     }
+    ]
+   },
+   "b_ford": {
+    "id": "b_ford",
+    "name": "Silverwater Ford",
+    "description": "A shallow, cold river chatters over stones. A drowned bridge sticks out of the water like a broken spine. A fisherman sits on the bank, staring at the current.",
+    "exits": {
+     "west": "b_road",
+     "north": "b_barrow"
+    },
+    "entities": [
+     {
+      "id": "fisher",
+      "name": "Silent fisherman",
+      "visible": true,
+      "description": "A middle-aged man staring at the river. His line is cut. His hands are quite still. You could ask about: key, water.",
+      "dialogue": [
+       {
+        "topic": "key",
+        "response": "'The barrow key fell in the river when the bridge went. Bronze, shaped like a root. It lies in the silt under the third pier. I would fish for it, but I cannot make myself reach into that water.'"
+       },
+       {
+        "topic": "water",
+        "response": "'The water speaks. Not words. Just a pressure behind the eyes. I think it is asking for something.'"
+       }
+      ]
+     },
+     {
+      "id": "silt",
+      "name": "Silt bank under the bridge pier",
+      "visible": true,
+      "description": "A grey bank of silt where the third pier meets the water. Something metallic glints under the muck.",
+      "item_uses": [
+       {
+        "item": "hook_pole",
+        "outcome": "You wade in to your knees and fish with the hooked pole. After three tries it catches something with a little weight: a bronze key shaped like a root. The river pulls at your legs as you retreat.",
+        "journal_fact": "You recovered the bronze barrow key from the river.",
+        "quest_flag": "key_found",
+        "event_id": "b_ford.silt.hook_pole"
+       }
+      ]
+     }
+    ]
+   },
+   "b_glade": {
+    "id": "b_glade",
+    "name": "Lantern-Sister's Glade",
+    "description": "A ring of birch trees around a pool of still, silvery water. Small lanterns of blue glass hang from branches, burning without fuel. A woman in a green coat sits cross-legged by the water, mending a bowstring.",
+    "exits": {
+     "north": "b_road",
+     "east": "b_heartwood",
+     "west": "b_tower",
+     "south": "c_causeway"
+    },
+    "entities": [
+     {
+      "id": "ilsabet",
+      "name": "Ilsabet of the Seven Lanterns",
+      "visible": true,
+      "description": "A lean woman with silver in her braids and a bow across her knees. Her eyes catch the light the way a cat's do. You could ask about: lightcraft, heartwood, test, ally, greywater.",
+      "dialogue": [
+       {
+        "topic": "lightcraft",
+        "response": "'Lightcraft is not magic. It is manners: ask light to shine where it is needed, and it will. The Star dreams the opposite: darkness that takes. That is the whole war.'"
+       },
+       {
+        "topic": "heartwood",
+        "response": "'The Heartwood has not spoken in a century. A lightseed from the old kings' barrow might wake it. The kings sealed it beneath their feet. I couldn't make myself go there.'"
+       },
+       {
+        "topic": "test",
+        "response": "'I test everyone. You are a prince of Ysmere, and your people made the Star's cage. You have the blood and the guilt. I need to know you will not run from either.'"
+       },
+       {
+        "topic": "ally",
+        "response": "'When the Heartwood wakes and gives its Tone, I will follow you to the shore. A bow is useful against salt-priests. And lanterns are useful against the dark.'"
+       },
+       {
+        "topic": "greywater",
+        "response": "'The Greywater is where the sea has begun to take the land. A ferryman called Marrow poles a barge there. He will want silver for his passage. Take a coin from the old kings. They don't need it.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "tone_root",
+        "outcome": "Ilsabet closes her fingers around the Tone of Root and sings to it in a language like running water. The glade's lanterns brighten, and the whole wood exhales. 'I am yours, prince. May the lanterns outlast us both.' She gives you a blue-glass lantern from her belt.",
+        "journal_fact": "Ilsabet of the Lanterns has pledged herself to your quest.",
+        "quest_flag": "ilsabet_allied",
+        "event_id": "b_glade.ilsabet.tone_root"
+       }
+      ]
+     },
+     {
+      "id": "pool",
+      "name": "Silver pool",
+      "visible": true,
+      "description": "Still water without a ripple. If you look into it, you see a faint reflection of the tower, whole again, with all its lights lit. You could ask about: vision.",
+      "dialogue": [
+       {
+        "topic": "vision",
+        "response": "The pool shows what was, not what will be. Perhaps that is mercy."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "east": [
+      "lightseed_taken"
+     ],
+     "south": [
+      "ilsabet_allied"
+     ]
+    }
+   },
+   "b_barrow": {
+    "id": "b_barrow",
+    "name": "The Old Barrow",
+    "description": "A grass-grown mound with a lintel of black stone. A door of bronze is sunk into the hill, patterned with a knotted tree. The air smells of earth and cold, and of old kings.",
+    "exits": {
+     "south": "b_ford",
+     "in": "b_hall"
+    },
+    "entities": [
+     {
+      "id": "door",
+      "name": "Bronze barrow door",
+      "visible": true,
+      "description": "A door of green bronze, with a root-shaped keyhole. Beside it, a plaque: 'HERE SLEEP THE KINGS OF THE WOOD. LET THE LIGHT-SEED REST.'",
+      "item_uses": [
+       {
+        "item": "barrow_key",
+        "outcome": "The key turns with a groan. The bronze door swings inward on a breath of cold air, scented with earth and old incense.",
+        "journal_fact": "The old kings' barrow is open.",
+        "quest_flag": "barrow_open"
+       }
+      ]
+     },
+     {
+      "id": "stones",
+      "name": "Standing stones",
+      "visible": true,
+      "description": "Five grey stones circle the mound. Moss has taken the carvings but you can still read a few: 'ROOT', 'TIDE', 'STAR'."
+     }
+    ],
+    "exit_requirements": {
+     "in": [
+      "barrow_open"
+     ]
+    }
+   },
+   "b_hall": {
+    "id": "b_hall",
+    "name": "Barrow Hall",
+    "description": "A long, dry passage lined with carved kings' faces. At the end, a plinth. The air is perfectly still. In the dust, no footprints but yours.",
+    "exits": {
+     "out": "b_barrow"
+    },
+    "entities": [
+     {
+      "id": "kings",
+      "name": "Carved kings",
+      "visible": true,
+      "description": "Twelve stone kings, each with an expression of exhaustion. The twelfth king has your father's chin. You could ask about: ancestors.",
+      "dialogue": [
+       {
+        "topic": "ancestors",
+        "response": "The faces feel familiar in the way old nightmares are familiar. Your line has been ruling since before the Star fell."
+       }
+      ]
+     },
+     {
+      "id": "lightseed_plinth",
+      "name": "Plinth with a glowing seed",
+      "visible": true,
+      "description": "A pale seed the size of a plum, floating just above a stone plinth, shedding a soft green glow. You could ask about: seed.",
+      "pickup_item": "lightseed",
+      "dialogue": [
+       {
+        "topic": "seed",
+        "response": "It hums when you approach. It wants to be planted."
+       }
+      ]
+     },
+     {
+      "id": "silver_coin_dish",
+      "name": "Dish of silver coins",
+      "visible": true,
+      "description": "A shallow dish in the floor holding old silver coins stamped with a tree. Offerings for the dead. You could ask about: fare.",
+      "pickup_item": "silver_coin",
+      "dialogue": [
+       {
+        "topic": "fare",
+        "response": "The dead do not spend coin. The living, however, will do anything for it."
+       }
+      ]
+     },
+     {
+      "id": "exit_mark",
+      "name": "Bronze mark on the floor",
+      "visible": true,
+      "description": "A bronze circle set into the floor with a single word: 'REMEMBER.'",
+      "item_uses": [
+       {
+        "item": "lightseed",
+        "outcome": "You hold the seed above the bronze circle and a green light flares through the hall. When it fades, the stone kings' faces seem a little less tired. Now only the seed's glow remains; the way to the Heartwood is clear.",
+        "journal_fact": "The lightseed is awake and ready to be planted.",
+        "quest_flag": "lightseed_taken"
+       }
+      ]
+     }
+    ]
+   },
+   "b_heartwood": {
+    "id": "b_heartwood",
+    "name": "The Heartwood",
+    "description": "A tree so huge its trunk is a hall in itself. Its leaves are dull grey. Roots spill over the ground like slow rivers. At the trunk's base a hollow glows faintly. A voice, almost too deep to hear, hums a note that makes your teeth ache.",
+    "exits": {
+     "west": "b_glade"
+    },
+    "entities": [
+     {
+      "id": "spirit_tree",
+      "name": "The Heartwood's spirit",
+      "visible": true,
+      "description": "The great tree's bark is cracked in a pattern like a face. Its voice vibrates in your breastbone: a slow, grief-stricken note. You could ask about: grief, tone.",
+      "dialogue": [
+       {
+        "topic": "grief",
+        "response": "'I remember when the sea was a rumour. Now the roots drink salt. I am sorry. I am so old and so tired.'"
+       },
+       {
+        "topic": "tone",
+        "response": "'My Tone sleeps in the hollow. Give me back the seed, and I will give you my song.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "lightseed",
+        "outcome": "You press the lightseed into the hollow. The roots take it, the bark flushes green, and a bright, clear note rings through the wood. A white shard drops into your hand: the Tone of Root.",
+        "journal_fact": "You hold the Tone of Root.",
+        "event_id": "b_heartwood.spirit_tree.lightseed",
+        "check": {
+         "rule_id": "b_heartwood.spirit_tree.lightseed",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 9,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The seed trembles but the roots do not accept it. The tree groans. Steady yourself and try again."
+       }
+      ]
+     },
+     {
+      "id": "roots",
+      "name": "Tangled roots",
+      "visible": true,
+      "description": "The roots spill across the ground like frozen rivers. Some are stained white with salt. You could ask about: salt.",
+      "dialogue": [
+       {
+        "topic": "salt",
+        "response": "Salt creeps in from below. The sea is rising from the ground as well as from the coast."
+       }
+      ]
+     }
+    ]
+   },
+   "b_tower": {
+    "id": "b_tower",
+    "name": "Ruined Lantern Tower",
+    "description": "A broken tower in the wood, its stair half collapsed. Maps and scrolls fill the lowest room, waterlogged but legible. A shaft of dull light falls through a hole in the roof.",
+    "exits": {
+     "east": "b_glade"
+    },
+    "entities": [
+     {
+      "id": "maps",
+      "name": "Waterlogged maps",
+      "visible": true,
+      "description": "Maps of the realm, painfully detailed, with the coast drawn in different inks for different years. The ink moves a little closer to the inland towns each year. You could ask about: coast, ysmere.",
+      "dialogue": [
+       {
+        "topic": "coast",
+        "response": "The coastline's creep is steady and relentless. Each year's line bows inward as if pressed by a thumb."
+       },
+       {
+        "topic": "ysmere",
+        "response": "Ysmere, your homeland, is marked with a black ring. Written beneath: 'Do not go without the Five.'"
+       }
+      ]
+     },
+     {
+      "id": "lens_case",
+      "name": "Brass case of lenses",
+      "visible": true,
+      "description": "Lenses and prisms in velvet slots. One is a small dark lens of smoked glass with a lantern's flame etched into it. You could ask about: lenses.",
+      "dialogue": [
+       {
+        "topic": "lenses",
+        "response": "The Sisters used lenses to see through glamours and fog. In the Greywater, they say, the fog hides more than water."
+       }
+      ]
+     },
+     {
+      "id": "sister_notes",
+      "name": "Sister's notebook",
+      "visible": true,
+      "description": "A Lantern-Sister's notebook, written in a hurried hand. 'The Star does not hate us. That is the horror. It does not know we are here. Its dreams just happen to be our world.' You could ask about: horror, hope.",
+      "dialogue": [
+       {
+        "topic": "horror",
+        "response": "The notes dwell on the Star's indifference. A cosmos that loves nothing and hates nothing, and drowns cities as a sleeper rolls over."
+       },
+       {
+        "topic": "hope",
+        "response": "The last page, in a firmer hand: 'But a bell carries into dreams. A true note, rung at the right hour, becomes part of the dream. And dreams change.'"
+       }
+      ]
+     }
+    ]
+   },
+   "c_causeway": {
+    "id": "c_causeway",
+    "name": "Greywater Causeway",
+    "description": "A raised stone road across a flat, pale marsh. The sky is the colour of old pewter. Water laps at both sides and the road disappears into mist. A dead man's lantern hangs from a post. To the east a small jetty extends into the channel.",
+    "exits": {
+     "north": "b_glade",
+     "east": "c_ferry",
+     "northeast": "d_pass"
+    },
+    "entities": [
+     {
+      "id": "lantern_post",
+      "name": "Dead man's lantern",
+      "visible": true,
+      "description": "A lantern on a post, the flame long gone, its glass fogged with salt. A tag says: 'FOR THOSE WHO WALK THE GREY. KEEP YOUR EYES ON THE LIGHT.' You could ask about: grey.",
+      "dialogue": [
+       {
+        "topic": "grey",
+        "response": "The marsh swallows direction. Without a light to follow, travellers walk in circles until the water has them."
+       }
+      ]
+     },
+     {
+      "id": "skeleton",
+      "name": "Salt-whitened skeleton",
+      "visible": true,
+      "description": "A skeleton lying neatly on the road, hands folded. A crust of salt covers its bones. It wears a ring of the Seven Lanterns. You could ask about: ring.",
+      "dialogue": [
+       {
+        "topic": "ring",
+        "response": "Lantern-Brothers died here, walking to the Bell-Well to ring it. They did not reach it. The ring is warm."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "northeast": [
+      "tide_won"
+     ]
+    }
+   },
+   "c_ferry": {
+    "id": "c_ferry",
+    "name": "Marrow's Ferry",
+    "description": "A flat barge is moored to a rotten jetty. A tall figure in a straw hat leans on a long pole. The water around the barge never moves.",
+    "exits": {
+     "west": "c_causeway",
+     "north": "c_reeds"
+    },
+    "entities": [
+     {
+      "id": "marrow",
+      "name": "Marrow the ferryman",
+      "visible": true,
+      "description": "A bony old man with a voice like a shovel in gravel. His pole never seems to touch the bottom. You could ask about: toll, dreams, despair.",
+      "dialogue": [
+       {
+        "topic": "toll",
+        "response": "'One silver for the passage. The dead pay me in silence, but the living owe me coin. Don't haggle. The Greywater doesn't bargain.'"
+       },
+       {
+        "topic": "dreams",
+        "response": "'I dream of a drowned city every night. In the dream I am a priest. I always wake up with salt on my lips.'"
+       },
+       {
+        "topic": "despair",
+        "response": "'You keep hoping. I did too. Then I saw what is beneath the sea. After that I only keep poling. It is easier than thinking.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "silver_coin",
+        "outcome": "Marrow bites the coin, grunts, and poles you across the black water. Reeds rise on all sides. 'Don't listen to the whispering,' he says. 'It is not for you.'",
+        "consume": true,
+        "journal_fact": "Marrow ferried you into the Whispering Reeds.",
+        "quest_flag": "ferry_paid"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "north": [
+      "ferry_paid"
+     ]
+    }
+   },
+   "c_reeds": {
+    "id": "c_reeds",
+    "name": "Whispering Reeds",
+    "description": "A maze of tall reeds, wet and grey, rustling with words you almost understand. The fog is thick. Beyond it, you glimpse low, rounded humps that might be islands.",
+    "exits": {
+     "south": "c_ferry",
+     "north": "c_isle"
+    },
+    "entities": [
+     {
+      "id": "fogwall",
+      "name": "Wall of fog",
+      "visible": true,
+      "description": "A thick wall of fog hides the way forward. Voices drift out of it, speaking your own name in the voice of people you have lost. You could ask about: voices.",
+      "dialogue": [
+       {
+        "topic": "voices",
+        "response": "The voices are not real. They are echoes of what the Star remembers of you. Do not answer."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "sister_lantern",
+        "outcome": "You raise Ilsabet's lantern. The blue light cuts the fog like a knife, and a path of dry reed opens through it, leading to a low island. The whispering falls silent in a sullen hiss.",
+        "journal_fact": "Ilsabet's lantern has parted the fog around Heron Isle.",
+        "quest_flag": "fog_parted"
+       }
+      ]
+     },
+     {
+      "id": "feather",
+      "name": "Heron feather",
+      "visible": true,
+      "description": "A long grey feather on a reed stem, patterned with silver like moonlight on water.",
+      "pickup_item": "heron_feather"
+     }
+    ],
+    "exit_requirements": {
+     "north": [
+      "fog_parted"
+     ]
+    }
+   },
+   "c_isle": {
+    "id": "c_isle",
+    "name": "Heron Isle",
+    "description": "A low hump of mud and stones. A hut of driftwood stands at its centre, trailing nets and fish-bones. A tall grey heron watches you with human eyes.",
+    "exits": {
+     "south": "c_reeds",
+     "down": "c_stair"
+    },
+    "entities": [
+     {
+      "id": "nenna",
+      "name": "Nenna the heron-witch",
+      "visible": true,
+      "description": "A grey-haired woman with bird's eyes, sitting among her nets. When she tilts her head you hear the faint click of a beak. You could ask about: choir, price, star.",
+      "dialogue": [
+       {
+        "topic": "choir",
+        "response": "'The Choir in the Bell-Well sings with the throats of drowned priests. A mortal who hears it walks in. I know. I have buried many. Wax will help. And salt.'"
+       },
+       {
+        "topic": "price",
+        "response": "'I'll trade you wax plugs and a salt charm for a feather from my sister heron. One of her feathers drifted into the reeds.'"
+       },
+       {
+        "topic": "star",
+        "response": "'It does not hate us. Do not pretend it does. It is a child's nightmare the size of an ocean.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "heron_feather",
+        "outcome": "Nenna runs the feather across her lips and her eyes soften. 'My sister's. She is gone, then. Take these: wax for the ears, salt for the heart. Go carefully.' She opens a hatch in the floor of her hut and shows you a stair leading down into the dark.",
+        "consume": true,
+        "journal_fact": "Nenna gave you wax plugs and a salt charm.",
+        "quest_flag": "witch_helped",
+        "event_id": "c_isle.nenna.heron_feather"
+       }
+      ]
+     },
+     {
+      "id": "nets",
+      "name": "Drying nets",
+      "visible": true,
+      "description": "Nets hung with fishbones, shells and tiny glass floats. Some of the floats hold folded notes in a script you do not know."
+     }
+    ],
+    "exit_requirements": {
+     "down": [
+      "witch_helped"
+     ]
+    }
+   },
+   "c_stair": {
+    "id": "c_stair",
+    "name": "The Sunken Stair",
+    "description": "A flight of stone steps leads down into black water, but the water does not touch the stairs. A passage opens in the water like a wound. Below, the roofs of a drowned chapel are visible.",
+    "exits": {
+     "up": "c_isle",
+     "south": "c_nave"
+    },
+    "entities": [
+     {
+      "id": "tide_mark",
+      "name": "High-tide mark",
+      "visible": true,
+      "description": "A scratched line on the stone, high above you. Next to it, in a shaky hand: 'WATER STOPS HERE. UNTIL IT DOESN'T.' You could ask about: warning.",
+      "dialogue": [
+       {
+        "topic": "warning",
+        "response": "The sea is higher than the mark now. The water is held back by something that is not stone."
+       }
+      ]
+     },
+     {
+      "id": "chapel_roof",
+      "name": "Roofs of the drowned chapel",
+      "visible": true,
+      "description": "Through the water below, you glimpse spires and a great cracked bell hanging in a broken belfry. Fish drift in and out like congregants."
+     }
+    ]
+   },
+   "c_nave": {
+    "id": "c_nave",
+    "name": "Chapel of the Drowned",
+    "description": "A flooded nave, dry beneath an upside-down sky of water above your head. The pews are rotten. The altar is a mass of black coral. On the walls, a mural of a star-shaped eye that blinks if you stare at it.",
+    "exits": {
+     "north": "c_stair",
+     "east": "c_crypt",
+     "down": "c_bellwell"
+    },
+    "entities": [
+     {
+      "id": "mural",
+      "name": "The star-eye mural",
+      "visible": true,
+      "description": "A mural of a star-shaped eye, worn smooth. When you look at it, you feel the weight of an ocean pressing on the back of your skull. You think of your father's last words, and realise you cannot remember them. You could ask about: eye, sanity.",
+      "dialogue": [
+       {
+        "topic": "eye",
+        "response": "The mural was painted by a priest who looked at the Star too long. Most of the paint is salt."
+       },
+       {
+        "topic": "sanity",
+        "response": "Your head aches with a distant pressure. For one terrible moment, you understand how small the world is."
+       }
+      ]
+     },
+     {
+      "id": "psalter",
+      "name": "Salt-crusted psalter",
+      "visible": true,
+      "description": "A book of black, wet pages. The writing slides when you try to read it. A single page is dry. It carries a verse: 'Though the deep forgets us, we remember the deep. Ring, ring, ring.' You could ask about: verse.",
+      "pickup_item": "psalter_page",
+      "dialogue": [
+       {
+        "topic": "verse",
+        "response": "It is a verse of defiance written by a priest who knew the end was coming. A scrap of hope."
+       }
+      ]
+     },
+     {
+      "id": "priest",
+      "name": "Drowned priest",
+      "visible": true,
+      "description": "A tall man in the robes of the tide-order, standing in the nave with his back to you, water streaming from his hem. His face, when he turns, is entirely calm. You could ask about: calm, why, plea.",
+      "dialogue": [
+       {
+        "topic": "calm",
+        "response": "'Peace, child. The Star offers peace. Why fight what is kind? Come down into the Well and be unmade.'"
+       },
+       {
+        "topic": "why",
+        "response": "'We tried to ring the Bell. It was already cracked. We learned that all songs end. This one ends in water.'"
+       },
+       {
+        "topic": "plea",
+        "response": "'Go home. Burn the book. Forget the sea. There is no morning.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "salt_charm",
+        "outcome": "You hold the salt charm in front of the priest. A flicker of the man he was crosses his face. 'Oh,' he says, in a small voice. 'I remember the morning. Thank you.' He turns and walks into the water, leaving you alone and shaken.",
+        "journal_fact": "The drowned priest remembered his old self and let you pass.",
+        "quest_flag": "priest_calmed"
+       }
+      ]
+     }
+    ],
+    "event_id": "enter-drowned-nave"
+   },
+   "c_crypt": {
+    "id": "c_crypt",
+    "name": "Crypt of the Tide-Priests",
+    "description": "Rows of stone coffins stacked in the dark. Water seeps up between the flagstones. Some of the coffins have been opened from the inside.",
+    "exits": {
+     "west": "c_nave"
+    },
+    "entities": [
+     {
+      "id": "coffins",
+      "name": "Opened coffins",
+      "visible": true,
+      "description": "Rows of coffins, lids pushed outward from within. Black seaweed grows inside, and a single white, human hand lies on the floor. You could ask about: dead.",
+      "dialogue": [
+       {
+        "topic": "dead",
+        "response": "The dead here did not rest. They are still choir members, somewhere in the depths."
+       }
+      ]
+     },
+     {
+      "id": "inscription",
+      "name": "Wall inscription",
+      "visible": true,
+      "description": "The inscription reads: 'THE FIFTH TONE SLEEPS WHERE THE CHOIR SINGS. BLIND YOUR EARS, THE BELL WILL ANSWER.' You could ask about: hint.",
+      "dialogue": [
+       {
+        "topic": "hint",
+        "response": "Wax for the ears. Salt for the heart. A tone is waiting below."
+       }
+      ]
+     }
+    ]
+   },
+   "c_bellwell": {
+    "id": "c_bellwell",
+    "name": "The Bell-Well",
+    "description": "A circular shaft going down into black depths. Around the rim, a chorus of drowned figures stands motionless with their mouths open. A faint note rises from the depths, a note so beautiful it hurts.",
+    "exits": {
+     "up": "c_nave"
+    },
+    "entities": [
+     {
+      "id": "choir",
+      "name": "The drowned choir",
+      "visible": true,
+      "description": "A circle of drowned figures around the shaft, their jaws unhinged, singing a note so achingly perfect you want to step forward and join them. Water drips from their hair. You could ask about: song.",
+      "dialogue": [
+       {
+        "topic": "song",
+        "response": "The note rises, and with it a thousand lost things: your mother's lullaby, your first sword, the smell of Ysmere's gardens. You hear them calling you."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "wax_plugs",
+        "outcome": "You press the wax into your ears. The world goes quiet and thick. The choir's song becomes a pressure against your skin, a hum you can ignore. You find you can walk among them.",
+        "journal_fact": "The drowned choir cannot reach you through the wax.",
+        "quest_flag": "choir_deafened",
+        "check": {
+         "rule_id": "c_bellwell.choir.wax_plugs",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 10,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The note slides past the wax and into your skull. You catch yourself leaning forward over the shaft. Pull back and try again."
+       }
+      ]
+     },
+     {
+      "id": "niche",
+      "name": "Niche in the shaft wall",
+      "visible": true,
+      "description": "Halfway down the shaft, a niche in the wall holds a pale, glowing shard shaped like a wave.",
+      "item_uses": [
+       {
+        "item": "salt_charm",
+        "outcome": "You climb down the slick shaft wall, ears blind with wax, and set the salt charm in the niche. The shard slides free and settles in your palm, cold as winter surf: the Tone of Tide. Above you the choir's song falters, drops a half-tone, and for the first time in a century, one of the drowned figures weeps.",
+        "journal_fact": "You hold the Tone of Tide. The choir has begun to mourn.",
+        "quest_flag": "tide_won",
+        "required_quest_flags": [
+         "choir_deafened",
+         "priest_calmed"
+        ],
+        "event_id": "c_bellwell.niche.salt_charm"
+       }
+      ]
+     }
+    ]
+   },
+   "d_pass": {
+    "id": "d_pass",
+    "name": "Frostspine Pass",
+    "description": "A bitter wind scours the gap between two black peaks. Snow drifts across a narrow trail. Something with long limbs and many eyes watches from the rocks and does not approach. Far above, the clouds have the pattern of a hand's palm.",
+    "exits": {
+     "southwest": "c_causeway",
+     "north": "d_gatehouse"
+    },
+    "entities": [
+     {
+      "id": "traveler",
+      "name": "Frozen traveller",
+      "visible": true,
+      "description": "A man sitting against a boulder, perfectly preserved in ice. A thick fur-lined cloak lies across his knees, still dry. You could ask about: death.",
+      "pickup_item": "frost_cloak",
+      "dialogue": [
+       {
+        "topic": "death",
+        "response": "He froze with his eyes open, looking at the sky. Whatever he saw there, he did not want to look away."
+       }
+      ]
+     },
+     {
+      "id": "watchers",
+      "name": "The rock-watchers",
+      "visible": true,
+      "description": "Long, many-jointed shapes cling to the rocks above. They do not move. They only watch. When you look directly at them they seem to be nothing but shadow. You could ask about: eyes.",
+      "dialogue": [
+       {
+        "topic": "eyes",
+        "response": "Your sword stirs. GRAVEMOURN: 'Do not wake them. They are not enemies. They are only listeners. We will be heard soon enough.'"
+       }
+      ]
+     },
+     {
+      "id": "cairn",
+      "name": "Cairn of travellers",
+      "visible": true,
+      "description": "A cairn of stones with scratched messages: 'LATE SUMMER, THE WIND STOPPED.' 'THE MOUNTAIN IS HUMMING.' 'DO NOT LISTEN AT NIGHT.'"
+     }
+    ]
+   },
+   "d_gatehouse": {
+    "id": "d_gatehouse",
+    "name": "Dwarf-Gatehouse",
+    "description": "A wall of black basalt, with a door seamless as a mirror. The rune carved in its centre glows faintly. A single dwarf in heavy mail leans on a hammer, smoking a pipe, and does not look up.",
+    "exits": {
+     "south": "d_pass",
+     "in": "d_hall"
+    },
+    "entities": [
+     {
+      "id": "thrain",
+      "name": "Thrain the gate-guard",
+      "visible": true,
+      "description": "A dwarf in iron mail the colour of a thundercloud. His pipe is cold. He has been smoking it unlit for weeks. You could ask about: gate, brannoch, sigil.",
+      "dialogue": [
+       {
+        "topic": "gate",
+        "response": "'Gate's shut. Brannoch's orders. We've lost thirty to the whispers in the lower mines. I'll not lose another.'"
+       },
+       {
+        "topic": "brannoch",
+        "response": "'The Master has not touched a hammer since the Heartforge died. He sits and weeps. Some say he hears the Star in his anvil.'"
+       },
+       {
+        "topic": "sigil",
+        "response": "'Show the gate-rune an iron sigil from one of the old guild and it will know you. Hob's sigil, if the rumours are true. Only the Ironvein brothers carry that mark.'"
+       }
+      ]
+     },
+     {
+      "id": "rune_door",
+      "name": "The rune-door",
+      "visible": true,
+      "description": "A seamless door of black basalt with a glowing hammer-and-mountain rune at its centre.",
+      "item_uses": [
+       {
+        "item": "iron_sigil",
+        "outcome": "You press the iron sigil against the rune. It flares, recognises its twin, and the whole door sinks into the floor with a grinding roar. Thrain puts down his pipe at last. 'Well, I'll be a mule's uncle. Go in, prince.'",
+        "journal_fact": "The dwarf-gate has opened for the Ironvein sigil.",
+        "quest_flag": "dwarf_gate_open"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "in": [
+      "dwarf_gate_open"
+     ]
+    }
+   },
+   "d_hall": {
+    "id": "d_hall",
+    "name": "Hall of Ancestors",
+    "description": "A vaulted hall of grey stone, lined with statues of dwarf-lords holding hammers upward like torches. A great, cold anvil stands at the far end. Brannoch Ironvein, old as the stone, sits at its foot, weeping silently into his beard.",
+    "exits": {
+     "out": "d_gatehouse",
+     "east": "d_market",
+     "north": "d_forgehall",
+     "up": "e_path"
+    },
+    "entities": [
+     {
+      "id": "brannoch",
+      "name": "Brannoch Ironvein",
+      "visible": true,
+      "description": "The Master of the Heartforge: a broad, scarred dwarf with a beard like iron wire and eyes the colour of old ash. He does not look up. His hands, which were made for fine work, tremble. You could ask about: forge, brother, star, hope.",
+      "dialogue": [
+       {
+        "topic": "forge",
+        "response": "'Cold. Dead. I cannot raise a spark. Something under the mountain eats the heat. Something old.'"
+       },
+       {
+        "topic": "brother",
+        "response": "'Hob? That soft-handed fool? Does he still live? ... He sent you. He sent you with the sigil. Well. Perhaps the ash can yet burn.'"
+       },
+       {
+        "topic": "star",
+        "response": "'It sings in the iron. I hear it when I strike. It says, Stop. It says, Rest. It says, There was never a mountain.'"
+       },
+       {
+        "topic": "hope",
+        "response": "'An ember-core lies in the old mine, beneath the rubble. It is the heart of the first fire. If the Heartforge were lit again... I would fight the Star with a hammer in my teeth.'"
+       }
+      ]
+     },
+     {
+      "id": "statues",
+      "name": "Statues of dwarf-lords",
+      "visible": true,
+      "description": "Forty stone lords, each holding a hammer aloft. The last statue has no hammer and an unfinished face. You could ask about: lords.",
+      "dialogue": [
+       {
+        "topic": "lords",
+        "response": "The lords were all forgers, not fighters. They believed that to make something well was to defy the dark."
+       }
+      ]
+     },
+     {
+      "id": "cold_anvil",
+      "name": "The great anvil",
+      "visible": true,
+      "description": "A black anvil as large as a cart. A single dent in its face, shaped like a bell. You could ask about: dent.",
+      "dialogue": [
+       {
+        "topic": "dent",
+        "response": "'That is where the Dawnbell's first shard was shaped,' says Brannoch. 'My master's master's master drew the Hearth out of fire and hammered it here.'"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "up": [
+      "brannoch_allied"
+     ]
+    }
+   },
+   "d_market": {
+    "id": "d_market",
+    "name": "Deepmarket",
+    "description": "A once-busy gallery, now half deserted. A few stalls still sell tools, rope and iron nails. The merchants speak in low voices. A faint draught from the lower mines carries a smell of salt.",
+    "exits": {
+     "west": "d_hall",
+     "down": "d_mine"
+    },
+    "entities": [
+     {
+      "id": "dorra",
+      "name": "Dorra the tool-seller",
+      "visible": true,
+      "description": "A cheerful woman in a leather apron, selling pickaxes and rope from a stall. You could ask about: stock, mine.",
+      "dialogue": [
+       {
+        "topic": "stock",
+        "response": "'Rope, pick, pitons. Strong goods. I won't haggle. Take what you need. There'll be nobody left to pay me soon.'"
+       },
+       {
+        "topic": "mine",
+        "response": "'The collapsed mine used to be the richest in the range. Now it's cursed. Something taps in there. Three taps, then silence.'"
+       }
+      ]
+     },
+     {
+      "id": "pick_rack",
+      "name": "Rack of pickaxes",
+      "visible": true,
+      "description": "A rack of stout dwarf-forged pickaxes.",
+      "pickup_item": "pickaxe"
+     },
+     {
+      "id": "rope_coil",
+      "name": "Coil of climbing rope",
+      "visible": true,
+      "description": "A coil of silk-wound rope, a hundred feet long, dwarf-made.",
+      "pickup_item": "rope"
+     }
+    ]
+   },
+   "d_mine": {
+    "id": "d_mine",
+    "name": "The Collapsed Mine",
+    "description": "A mine gallery blocked by a rockfall. Pickaxes still hang on the walls. Pale, wet light seeps between the stones. Somewhere beyond the rubble, something taps once, twice, thrice, the sound of a fingernail on rock.",
+    "exits": {
+     "up": "d_market"
+    },
+    "entities": [
+     {
+      "id": "collapse",
+      "name": "The rockfall",
+      "visible": true,
+      "description": "A mound of broken stone, wet with something not water. Behind it you can see a patch of pulsing, warm light. You could ask about: tapping.",
+      "dialogue": [
+       {
+        "topic": "tapping",
+        "response": "Tap. Tap. Tap. A pause, as if the tapper is counting. A faint murmur through the rock: 'Let me out, let me in, let me out.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "pickaxe",
+        "outcome": "You bring the pickaxe down again and again. Slowly the rockfall gives way, revealing a small chamber. In its centre, a lump of black iron glows red-hot yet cold to the touch: the ember-core. Beyond it, in the wall, a hole opens onto a sea of stars that are not stars.",
+        "journal_fact": "You uncovered the ember-core beneath the rubble.",
+        "quest_flag": "mine_cleared",
+        "event_id": "d_mine.collapse.pickaxe",
+        "check": {
+         "rule_id": "d_mine.collapse.pickaxe",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 8,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The pickaxe skids off the stone. You brace yourself and try again."
+       }
+      ]
+     },
+     {
+      "id": "whispering_wall",
+      "name": "Whispering wall",
+      "visible": true,
+      "description": "A wall of wet rock. Put your ear to it and you hear a voice, like a thousand voices, saying your name very gently. You could ask about: whisper.",
+      "dialogue": [
+       {
+        "topic": "whisper",
+        "response": "The voice says: 'Come down, Kaedrin. Rest. You have carried this long enough.' It is the voice of your mother, and it is not her."
+       }
+      ]
+     }
+    ]
+   },
+   "d_forgehall": {
+    "id": "d_forgehall",
+    "name": "The Cold Forgehall",
+    "description": "A hall of a hundred forges, all cold. Anvils sit under dust. A broken bellows hangs in a rack. Despair is a physical thing here, a weight on the shoulders.",
+    "exits": {
+     "south": "d_hall",
+     "north": "d_heartforge"
+    },
+    "entities": [
+     {
+      "id": "forges",
+      "name": "Cold forges",
+      "visible": true,
+      "description": "A hundred forges, a hundred anvils, a hundred dusty hammers. Frost glitters on the bellows. You could ask about: silence.",
+      "dialogue": [
+       {
+        "topic": "silence",
+        "response": "The silence is wrong. A forge should whisper and spit. Here the silence is the whisper."
+       }
+      ]
+     },
+     {
+      "id": "apprentice",
+      "name": "Dwarf apprentice",
+      "visible": true,
+      "description": "A young dwarf, beardless, sitting on an anvil with a hammer across her knees. You could ask about: work, song.",
+      "dialogue": [
+       {
+        "topic": "work",
+        "response": "'There is no work. Nothing to make. But I keep my hammer clean, in case.'"
+       },
+       {
+        "topic": "song",
+        "response": "'My grandmother said that when the Heartforge sang, you could hear it in the stones for a hundred leagues. I never heard it. I want to.'"
+       }
+      ]
+     }
+    ]
+   },
+   "d_heartforge": {
+    "id": "d_heartforge",
+    "name": "The Heartforge",
+    "description": "The central furnace of the dwarf kingdom, a great black cauldron of stone and iron. Its fire has been dead since the Star's dreams reached the roots of the mountain. A circle of stone seats surrounds it. A hollow in the hearth waits for a spark.",
+    "exits": {
+     "south": "d_forgehall",
+     "east": "d_vault"
+    },
+    "entities": [
+     {
+      "id": "heartforge",
+      "name": "The Heartforge",
+      "visible": true,
+      "description": "A colossal furnace, cold as a tomb. A circular hollow in the hearth is exactly the size of the ember-core. You could ask about: fire.",
+      "dialogue": [
+       {
+        "topic": "fire",
+        "response": "The fire of the Heartforge is no ordinary fire. It is the first made by dwarf hands, and the one that taught the dwarves they could."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "ember_core",
+        "outcome": "You lower the ember-core into the hollow. For a heartbeat nothing happens. Then red light spreads along the veins of the hearth, up the chimney, and into the roots of the mountain. The furnace roars to life. Brannoch's voice cracks like a hammer on stone: 'FORGE! FORGE! THE HEART BEATS!' A white shard rises from the flames and settles into your hand: the Tone of Forge.",
+        "consume": true,
+        "journal_fact": "The Heartforge is lit. You hold the Tone of Forge.",
+        "quest_flag": "forge_lit",
+        "required_quest_flags": [
+         "mine_cleared"
+        ],
+        "event_id": "d_heartforge.heartforge.ember_core"
+       }
+      ]
+     },
+     {
+      "id": "seats",
+      "name": "Circle of stone seats",
+      "visible": true,
+      "description": "Stone seats around the furnace, worn smooth by the elbows of master smiths."
+     }
+    ],
+    "exit_requirements": {
+     "east": [
+      "forge_lit"
+     ]
+    }
+   },
+   "d_vault": {
+    "id": "d_vault",
+    "name": "Hammer Vault",
+    "description": "A round chamber of gold-veined basalt. At its centre, a plinth shaped like a mountain peak holds a hollow the exact size of a shard. Above, runes glow in a slow spiral: 'Whoever lights the Heartforge may carry the Dawn-Hammer.'",
+    "exits": {
+     "west": "d_heartforge"
+    },
+    "entities": [
+     {
+      "id": "plinth",
+      "name": "Mountain-shaped plinth",
+      "visible": true,
+      "description": "A plinth like a peak, with a hollow shaped like a shard. Above it, runes spiral.",
+      "item_uses": [
+       {
+        "item": "tone_forge",
+        "outcome": "You set the Tone of Forge into the hollow for a breath. The plinth glows, the runes spin, and a hammer of white-gold with a bell-shaped head rises into your hand: the Dawn-Hammer. Brannoch's laughter rings through the halls. 'I'll go with you,' he says, from the doorway, 'if you'll have an old dwarf with a hammer.'",
+        "journal_fact": "Brannoch Ironvein has joined you. You carry the Dawn-Hammer.",
+        "quest_flag": "brannoch_allied",
+        "required_quest_flags": [
+         "forge_lit"
+        ],
+        "event_id": "d_vault.plinth.tone_forge"
+       }
+      ]
+     },
+     {
+      "id": "runes",
+      "name": "Spiral of runes",
+      "visible": true,
+      "description": "A spiral of runes. They read: 'A BELL IS A HAMMER'S ANSWER TO THE DARK.'"
+     }
+    ]
+   },
+   "e_path": {
+    "id": "e_path",
+    "name": "The Skystair",
+    "description": "A stair carved into the mountain's flank, a thousand steps climbing into the clouds. Prayer flags snap in the wind. Far below, the world looks like a map drawn on slate.",
+    "exits": {
+     "east": "e_roost",
+     "down": "d_hall"
+    },
+    "entities": [
+     {
+      "id": "flags",
+      "name": "Prayer flags",
+      "visible": true,
+      "description": "Tattered flags in five colours snap in the wind. Printed words are almost faded: 'FLY. FALL. FIGHT. REST. SING.' You could ask about: prayer.",
+      "dialogue": [
+       {
+        "topic": "prayer",
+        "response": "A prayer for riders. They believed that to fly was to be heard by the sky."
+       }
+      ]
+     },
+     {
+      "id": "stair_shrine",
+      "name": "Roadside shrine",
+      "visible": true,
+      "description": "A tiny shrine in a hollow of rock. A bird-skull sits in a bowl of salt. A faded paper reads: 'FOR THOSE WHO WAIT FOR A DRAGON.'"
+     }
+    ]
+   },
+   "e_roost": {
+    "id": "e_roost",
+    "name": "The Wind-Riders' Roost",
+    "description": "A wide stone terrace swept by wind. A few great eagles roost in alcoves, their feathers ragged. A woman in leathers, her hair cropped short, sharpens an arrowhead.",
+    "exits": {
+     "west": "e_path",
+     "north": "e_ledge"
+    },
+    "entities": [
+     {
+      "id": "sela",
+      "name": "Sela the wind-rider",
+      "visible": true,
+      "description": "A weathered woman with a lean, hard face. Her fingers are scarred from bowstrings. You could ask about: dragon, egg, star.",
+      "dialogue": [
+       {
+        "topic": "dragon",
+        "response": "'Sythariel the Gold. Last of her kind. She used to carry us on her back at dawn. Then the Star's dreaming got into her sleep. She stopped flying. She stopped eating. She lost her egg to the harpies and gave up.'"
+       },
+       {
+        "topic": "egg",
+        "response": "'The egg is in the harpy nest across the broken ledge. I tried. The harpies are legion, and the ledge is broken. You'll need a rope. And something against the cold: the nest hollow is bitterly icy.'"
+       },
+       {
+        "topic": "star",
+        "response": "'Everything I loved flew. Now the Star pulls the sky down. I think if you ring your bell, we might fly again.'"
+       }
+      ]
+     },
+     {
+      "id": "eagles",
+      "name": "Roosting eagles",
+      "visible": true,
+      "description": "Great golden eagles, ragged and thin. They look at you with steady, hungry intelligence. You could ask about: eagles.",
+      "dialogue": [
+       {
+        "topic": "eagles",
+        "response": "Sela says: 'They stay for me. They stay because I haven't given up. It would be unkind to prove them wrong.'"
+       }
+      ]
+     }
+    ]
+   },
+   "e_ledge": {
+    "id": "e_ledge",
+    "name": "The Broken Ledge",
+    "description": "A narrow ledge of rock over a chasm, snapped in the middle. Across the gap, the ledge continues into a cleft. The chasm is bottomless, mist-filled and humming.",
+    "exits": {
+     "south": "e_roost",
+     "north": "e_nest"
+    },
+    "entities": [
+     {
+      "id": "chasm",
+      "name": "The chasm",
+      "visible": true,
+      "description": "The ledge ends in a three-man gap. On the far side, an iron ring is set in the rock. You could ask about: depth.",
+      "dialogue": [
+       {
+        "topic": "depth",
+        "response": "You drop a pebble. It never lands."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "rope",
+        "outcome": "You swing the rope across, hook the iron ring and haul. The rope sings. You step out into nothing, trusting silk and dwarf-craft, and cross hand over hand, boots dangling over the void. On the far side you pull yourself onto the ledge, heart hammering.",
+        "journal_fact": "You crossed the broken ledge by rope.",
+        "quest_flag": "ledge_crossed",
+        "check": {
+         "rule_id": "e_ledge.chasm.rope",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 8,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The loop slips from the ring. You haul it back and try again, wind tugging your cloak."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "north": [
+      "ledge_crossed"
+     ]
+    }
+   },
+   "e_nest": {
+    "id": "e_nest",
+    "name": "Harpy Nest",
+    "description": "A cluster of broken rock and bones, with a ring of ugly nests. Crude totems made of salt and feathers rattle in the wind. In a hollow lies a single enormous egg the colour of pale gold.",
+    "exits": {
+     "south": "e_ledge",
+     "up": "e_cave"
+    },
+    "entities": [
+     {
+      "id": "egg_hollow",
+      "name": "The egg's hollow",
+      "visible": true,
+      "description": "The golden egg lies in an icy hollow, frosted white. If you touch it with bare hands, the cold will burn your skin. You could ask about: egg.",
+      "dialogue": [
+       {
+        "topic": "egg",
+        "response": "The egg is warm inside. You can feel it, faintly, like a heartbeat through glass."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "frost_cloak",
+        "outcome": "You wrap the fur cloak around the egg, lift it from the nest and cradle it against your chest. Behind you, the harpies shriek, rattle their totems and fall silent when they see Gravemourn's runes glow. They do not follow.",
+        "journal_fact": "You hold Sythariel's egg, wrapped against the cold.",
+        "quest_flag": "egg_wrapped",
+        "event_id": "e_nest.egg_hollow.frost_cloak"
+       }
+      ]
+     },
+     {
+      "id": "harpies",
+      "name": "Harpies",
+      "visible": true,
+      "description": "Hunched, pale, feathered creatures with human faces, huddled on their perches. They watch you with the eyes of starving children. You could ask about: fear.",
+      "dialogue": [
+       {
+        "topic": "fear",
+        "response": "Even the harpies are afraid. The Star's dreams have driven every living thing in the Skyspire to extremity."
+       }
+      ]
+     }
+    ]
+   },
+   "e_cave": {
+    "id": "e_cave",
+    "name": "Sythariel's Cave",
+    "description": "A vast cavern of gold-streaked stone. A dragon the size of a cathedral lies curled around a heap of coins, her scales dull as pewter. Her eyes, huge as shields, are half closed. She has not moved in a very long time.",
+    "exits": {
+     "down": "e_nest",
+     "up": "e_summit"
+    },
+    "entities": [
+     {
+      "id": "sythariel",
+      "name": "Sythariel the Gold",
+      "visible": true,
+      "description": "The last of the golden dragons, her eyes dull and half-lidded. When she speaks, her voice sounds like a distant avalanche. You could ask about: despair, egg, sky, star.",
+      "dialogue": [
+       {
+        "topic": "despair",
+        "response": "'Little prince. I have seen the end of the world a thousand times in dreams. It is wet. It is quiet. It is perfectly kind. Why would I fight it?'"
+       },
+       {
+        "topic": "egg",
+        "response": "'My egg... I felt it taken. I felt it cooling. If it is dead, I will not rise again.'"
+       },
+       {
+        "topic": "sky",
+        "response": "'My Tone is the last of the Five. I will give it to the one who gives me back the future.'"
+       },
+       {
+        "topic": "star",
+        "response": "'It does not wake. It cannot. It only dreams. It is the loneliest thing in the world. I understand it. That is the trouble.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "dragon_egg",
+        "outcome": "You lay the wrapped egg between her great paws. A long, shuddering breath goes through the dragon. The egg's shell glows with new warmth. Sythariel's eyes open fully, bright as molten gold, and she curls herself around it with a low, trembling hum. 'Take my Tone, small prince. Take my wings, too. Let us finish this.' A last white shard drops from her scales into your palm: the Tone of Sky.",
+        "journal_fact": "Sythariel has risen to fight at your side. You hold the Tone of Sky.",
+        "quest_flag": "dragon_allied",
+        "event_id": "e_cave.sythariel.dragon_egg"
+       }
+      ]
+     },
+     {
+      "id": "hoard",
+      "name": "The hoard",
+      "visible": true,
+      "description": "A great heap of coin, cups, crowns, bones. A cracked, plain bell sits half-buried in the pile. You could ask about: bell.",
+      "dialogue": [
+       {
+        "topic": "bell",
+        "response": "A tiny bell on a dragon's hoard. Orrin would say it is important. It is only a toy bell, probably."
+       }
+      ]
+     }
+    ]
+   },
+   "e_summit": {
+    "id": "e_summit",
+    "name": "Skyspire Summit",
+    "description": "The highest point in the world. The sea is a thin silver sliver at the horizon. Far to the east, a black crown of ruins sits against the sky: Ysmere. Thunderheads gather to the south. The wind speaks in a voice like a choir.",
+    "exits": {
+     "down": "e_cave",
+     "east": "f_gate"
+    },
+    "entities": [
+     {
+      "id": "horizon",
+      "name": "The eastern horizon",
+      "visible": true,
+      "description": "Ysmere, at the edge of the world: your home, a black crown of towers on a salt flat, crowned with lightning. Beyond it a thin line of silver is the sea, and above the sea, a star that should not be visible in daylight. You could ask about: ysmere, star, flight.",
+      "dialogue": [
+       {
+        "topic": "ysmere",
+        "response": "You have not seen your city since the night it fell. It looks smaller. It looks like a grave."
+       },
+       {
+        "topic": "star",
+        "response": "The star hangs low over the sea. It pulses very slowly. You can feel it, a weight at the base of the skull."
+       },
+       {
+        "topic": "flight",
+        "response": "Sythariel can carry you there. She stirs in her cave, below. All you have to do is call."
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "east": [
+      "dragon_allied"
+     ]
+    }
+   },
+   "f_gate": {
+    "id": "f_gate",
+    "name": "The Obsidian Gate of Ysmere",
+    "description": "The Dragon sets you down on a causeway of black glass. Ahead rises the gate of your birth-city, a cliff of volcanic glass carved with ten thousand screaming faces. They scream silently, mouths open. Beyond it, silence. Behind you, Sythariel unfolds and settles, her golden wings spread like a banner.",
+    "exits": {
+     "west": "e_summit",
+     "east": "f_boulevard",
+     "south": "g_shore"
+    },
+    "entities": [
+     {
+      "id": "faces",
+      "name": "The gate's carved faces",
+      "visible": true,
+      "description": "Ten thousand faces in black glass, mouths open in silent terror. Many are your relatives. One is your own. You could ask about: carving.",
+      "dialogue": [
+       {
+        "topic": "carving",
+        "response": "Your ancestors carved their own screams into the gate, to remind future kings what ruling costs."
+       }
+      ]
+     },
+     {
+      "id": "sythariel_here",
+      "name": "Sythariel, resting",
+      "visible": true,
+      "description": "The dragon lies on the causeway, wings folded, watching the sea with an unreadable gaze. You could ask about: courage, wait.",
+      "dialogue": [
+       {
+        "topic": "courage",
+        "response": "'I have not flown this far in a hundred years. I find I do not mind. Go, little prince. I will keep the sky.'"
+       },
+       {
+        "topic": "wait",
+        "response": "'I will wait here for the bell. And then I will carry you to the shore, where the true war lies.'"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "south": [
+      "dawnbell_forged"
+     ]
+    }
+   },
+   "f_boulevard": {
+    "id": "f_boulevard",
+    "name": "Boulevard of the Dead Lamps",
+    "description": "A wide avenue of black glass lined with lampposts of bone and brass. Every lamp is dark. Ghosts of your people drift along the pavement in sunless processions, carrying parcels and children and letters nobody will read. They do not see you. The street smells of old perfume.",
+    "exits": {
+     "west": "f_gate",
+     "south": "f_palace"
+    },
+    "entities": [
+     {
+      "id": "ghost_clerk",
+      "name": "Ghost of a clerk",
+      "visible": true,
+      "description": "A clerk in a grey coat, carrying a stack of papers. He walks past you, then stops, tilts his head, and says in a faint, sad voice: 'Your Highness. You came back. The King has waited a very long time.' You could ask about: king, fall, palace.",
+      "dialogue": [
+       {
+        "topic": "king",
+        "response": "'The old King sits in the Throne of Ash. He cannot rest. He will test you with the signet of the line.'"
+       },
+       {
+        "topic": "fall",
+        "response": "'We were proud. We made a cage for the Star, and for centuries it worked. Then the cage grew thin. Then the Regent came, with promises.'"
+       },
+       {
+        "topic": "palace",
+        "response": "'The Palace is east and south. Mind the mirrors. They remember what you did not do.'"
+       }
+      ]
+     },
+     {
+      "id": "dead_guard",
+      "name": "Fallen palace guard",
+      "visible": true,
+      "description": "A guard in black glass armour, slumped against a lamppost, long dead. A signet ring still glitters on his hand. You could ask about: loyal.",
+      "pickup_item": "signet_ring",
+      "dialogue": [
+       {
+        "topic": "loyal",
+        "response": "He held his post until salt took him. A good man. You close his eyes."
+       }
+      ]
+     },
+     {
+      "id": "lamps",
+      "name": "Dead lamps",
+      "visible": true,
+      "description": "A hundred lamps of bone and brass, none lit. Nameplates read: 'IN MEMORY OF SEVEN HUNDRED YEARS.' You could ask about: light.",
+      "dialogue": [
+       {
+        "topic": "light",
+        "response": "If the Dawnbell rings, these lamps might burn again. You find that you want it, badly."
+       }
+      ]
+     }
+    ]
+   },
+   "f_palace": {
+    "id": "f_palace",
+    "name": "The Palace of Many Mirrors",
+    "description": "A vast palace hall lined with mirrors of obsidian. Every mirror shows you, but older, or younger, or with the pale, smiling face of your enemy. The floor is covered with a fine layer of grey salt. A corridor to the east leads to the throne room; a narrow stair goes down to the catacombs.",
+    "exits": {
+     "north": "f_boulevard",
+     "east": "f_throne",
+     "down": "f_catacombs"
+    },
+    "entities": [
+     {
+      "id": "mirrors",
+      "name": "Obsidian mirrors",
+      "visible": true,
+      "description": "Mirrors that show you, older and younger, and sometimes a pale-faced man with salt in his eyes: Maelthar. You could ask about: reflection, maelthar.",
+      "dialogue": [
+       {
+        "topic": "reflection",
+        "response": "In one mirror you see yourself as a child, standing in this hall holding your mother's hand. In another, the same boy is dead on the floor. Both feel true."
+       },
+       {
+        "topic": "maelthar",
+        "response": "A pale man with sea-green eyes smiles from the far glass. 'Cousin,' he says silently. 'It is peaceful beneath the sea. Come.'"
+       }
+      ]
+     },
+     {
+      "id": "salt_drifts",
+      "name": "Drifts of salt",
+      "visible": true,
+      "description": "Fine grey salt drifts across the floor like snow. In it you find tiny footprints, going in. None coming out."
+     }
+    ]
+   },
+   "f_throne": {
+    "id": "f_throne",
+    "name": "The Throne of Ash",
+    "description": "A room of black pillars, a throne of fused glass at its heart. The ghost of an old king in a ruined crown sits upon it, his face turned toward a window that looks on nothing. At his feet an anvil-shaped door is sunk into the floor.",
+    "exits": {
+     "west": "f_palace",
+     "down": "f_anvil"
+    },
+    "entities": [
+     {
+      "id": "ghost_king",
+      "name": "The ghost of King Aldric",
+      "visible": true,
+      "description": "An old man with a ruined crown, his body made of grey mist. His eyes are your father's. You could ask about: welcome, cage, blade, anvil.",
+      "dialogue": [
+       {
+        "topic": "welcome",
+        "response": "'Kaedrin. My last blood. I have waited. I am sorry, so sorry.'"
+       },
+       {
+        "topic": "cage",
+        "response": "'We bound the Star in the deep with five tones and a bell. The bell cracked. I thought that was the end. It was only the beginning.'"
+       },
+       {
+        "topic": "blade",
+        "response": "'Gravemourn eats the dead. That was your grandfather's sin, and mine. Make peace with it, or it will devour you. Go to the catacombs, if you have the courage.'"
+       },
+       {
+        "topic": "anvil",
+        "response": "'The Dawn Anvil lies below. When the blade is at peace and the Five are gathered, the Dawn-Hammer will strike a true note. I will open the way if you show me the signet of our line.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "signet_ring",
+        "outcome": "Aldric's ghostly hand closes over the signet ring and he straightens, for the first time in centuries. 'Blood of my blood. Go below. Ring the morning.' The floor opens in a spiral of white light.",
+        "journal_fact": "The ghost of King Aldric opened the way to the Dawn Anvil.",
+        "quest_flag": "ghost_blessed"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "down": [
+      "ghost_blessed"
+     ]
+    }
+   },
+   "f_catacombs": {
+    "id": "f_catacombs",
+    "name": "Catacombs of Gravemourn",
+    "description": "A low hall of dark stone where the blade was forged. In the centre, a font of liquid shadow, ringed by a hundred faces carved in the walls. They are the faces of those whose souls the sword has drunk. They whisper in unison, a rustle like wind in dry grass.",
+    "exits": {
+     "up": "f_palace"
+    },
+    "entities": [
+     {
+      "id": "font",
+      "name": "Font of shadow",
+      "visible": true,
+      "description": "A basin of liquid darkness. It laps at its stone edge as if breathing. When you look into it you see a hundred faces, sleeping. You could ask about: souls, release, fear.",
+      "dialogue": [
+       {
+        "topic": "souls",
+        "response": "GRAVEMOURN: 'They are not asleep. They are waiting. I have fed on them, but I have never been able to digest them. I am a tomb that cannot close.'"
+       },
+       {
+        "topic": "release",
+        "response": "GRAVEMOURN: 'There is one thing I have never tried. I have never asked them to forgive me. Hold me over the font, prince, and I will.'"
+       },
+       {
+        "topic": "fear",
+        "response": "GRAVEMOURN: 'If I ask and they refuse, I will not survive it. But I think... I think I have been asking for seven hundred years.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "gravemourn",
+        "outcome": "You lower Gravemourn over the font. The blade's runes flare, then dim. A hundred faces open their eyes. For a long moment nothing happens. Then, one by one, they smile: not forgiveness, exactly, but patience. GRAVEMOURN: 'They will wait. They say they will wait for the bell. After that, I am free to rest. And so are they.' The runes along the blade turn from black to a soft, steady grey.",
+        "journal_fact": "Gravemourn has made peace with the souls it consumed. It will wait for the bell.",
+        "quest_flag": "blade_pact",
+        "required_quest_flags": [
+         "ghost_blessed"
+        ],
+        "check": {
+         "rule_id": "f_catacombs.font.gravemourn",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 11,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The font surges. The blade writhes in your hand, hungry and terrified. You wrestle it back, shaking. Take a breath and try again."
+       }
+      ]
+     },
+     {
+      "id": "wall_faces",
+      "name": "The hundred faces",
+      "visible": true,
+      "description": "A hundred carved faces on the wall. They watch you with calm, exhausted eyes. Some of them look like children. You could ask about: names.",
+      "dialogue": [
+       {
+        "topic": "names",
+        "response": "Under each face, a small plaque with a name. You read them all, aloud, in the quiet. It takes an hour. It feels right."
+       }
+      ]
+     }
+    ]
+   },
+   "f_anvil": {
+    "id": "f_anvil",
+    "name": "The Dawn Anvil",
+    "description": "A circular chamber beneath the throne. At its centre, an anvil of white-gold, patterned with five hollows for five shards and a deeper hollow for the hammer. The anvil is warm. The air above it shimmers like a mirage.",
+    "exits": {
+     "up": "f_throne"
+    },
+    "entities": [
+     {
+      "id": "dawn_anvil",
+      "name": "The Dawn Anvil",
+      "visible": true,
+      "description": "The anvil is white-gold, warm as a living thing. Six hollows: five for shards, one deeper for the hammer. A rune above reads: 'FIVE TONES, ONE HAND, ONE MORNING.' You could ask about: tones.",
+      "dialogue": [
+       {
+        "topic": "tones",
+        "response": "Hearth, Root, Tide, Forge, Sky. Set each in its place. Then, only then, strike."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "tone_hearth",
+        "outcome": "You set the Tone of Hearth in its hollow. A low, steady warmth spreads through the anvil.",
+        "journal_fact": "The Tone of Hearth is set in the anvil.",
+        "quest_flag": "anvil_hearth"
+       },
+       {
+        "item": "tone_root",
+        "outcome": "You set the Tone of Root in its hollow. Green light threads through the white-gold.",
+        "journal_fact": "The Tone of Root is set in the anvil.",
+        "quest_flag": "anvil_root"
+       },
+       {
+        "item": "tone_tide",
+        "outcome": "You set the Tone of Tide in its hollow. A cool, deep note hums through the chamber.",
+        "journal_fact": "The Tone of Tide is set in the anvil.",
+        "quest_flag": "anvil_tide"
+       },
+       {
+        "item": "tone_forge",
+        "outcome": "You set the Tone of Forge in its hollow. Red sparks leap across the anvil's face.",
+        "journal_fact": "The Tone of Forge is set in the anvil.",
+        "quest_flag": "anvil_forge"
+       },
+       {
+        "item": "tone_sky",
+        "outcome": "You set the Tone of Sky in its hollow. A sharp, clear whistle sings through the chamber.",
+        "journal_fact": "The Tone of Sky is set in the anvil.",
+        "quest_flag": "anvil_sky"
+       },
+       {
+        "item": "dawn_hammer",
+        "outcome": "You lift the Dawn-Hammer and bring it down upon the five shards. The sound is not a crash but a chord, five tones resolving into one: warm, green, deep, red, bright. The shards flow together in white fire and rise into the shape of a bell the size of a house. It hangs in the air, ringing softly, perfect and unbroken. Gravemourn hums in your hand: 'Oh. Oh, that is what it sounded like.' Above you, through stone and earth and salt, you hear the dragon roar in answer.",
+        "journal_fact": "The Dawnbell is whole. Its note rings through Ysmere.",
+        "quest_flag": "dawnbell_forged",
+        "required_quest_flags": [
+         "anvil_hearth",
+         "anvil_root",
+         "anvil_tide",
+         "anvil_forge",
+         "anvil_sky",
+         "blade_pact"
+        ],
+        "event_id": "f_anvil.dawn_anvil.dawn_hammer"
+       }
+      ]
+     }
+    ]
+   },
+   "g_shore": {
+    "id": "g_shore",
+    "name": "The Drowned Shore",
+    "description": "A broad shore of grey sand, strewn with wreckage. The sea has come in over what was once a plain. Half-drowned villages stand in the shallows like children waiting for a parent. The bell's note hangs in the air, and wherever it reaches, the grey water seems to hesitate. Out on the horizon, the Star hangs low, huge, pulsing.",
+    "exits": {
+     "north": "f_gate",
+     "east": "g_road"
+    },
+    "entities": [
+     {
+      "id": "villagers",
+      "name": "Survivors on the shore",
+      "visible": true,
+      "description": "A few hundred refugees huddle around driftwood fires. They stare at the bell's light with a hunger you remember from the Hollow. You could ask about: hope, thanks.",
+      "dialogue": [
+       {
+        "topic": "hope",
+        "response": "'Is it true? Did the bell ring? We heard it. Our children woke up laughing for the first time in a year.'"
+       },
+       {
+        "topic": "thanks",
+        "response": "An old woman presses a loaf of bread into your hands. You do not need it. You eat anyway."
+       }
+      ]
+     },
+     {
+      "id": "wreck",
+      "name": "Wrecked ship",
+      "visible": true,
+      "description": "A grey wreck rotting on the sand, her hull covered in barnacles. Her name is gone. You could ask about: sea.",
+      "dialogue": [
+       {
+        "topic": "sea",
+        "response": "The sea has risen thirty feet in a year. The bell's note pushes it back, but only by inches."
+       }
+      ]
+     }
+    ]
+   },
+   "g_road": {
+    "id": "g_road",
+    "name": "The Tide Road",
+    "description": "A causeway of black rock, exposed by the receding water. It runs straight out to sea, toward a mass of dark towers rising from the waves. Companions walk beside you: Ilsabet with her lantern, Brannoch with his hammer, Sythariel gliding overhead. The sea roars on either side.",
+    "exits": {
+     "west": "g_shore",
+     "east": "g_salt_gate"
+    },
+    "entities": [
+     {
+      "id": "ilsabet_here",
+      "name": "Ilsabet",
+      "visible": true,
+      "description": "She walks at your left, lantern held high, bow ready. Her face is calm. You could ask about: courage, plan.",
+      "dialogue": [
+       {
+        "topic": "courage",
+        "response": "'I am afraid. I have been afraid since the Sisters died. I find fear is a good lantern if you hold it right.'"
+       },
+       {
+        "topic": "plan",
+        "response": "'The Salt Gate is sealed with Maelthar's power. Light is the key. My lantern is the key.'"
+       }
+      ]
+     },
+     {
+      "id": "brannoch_here",
+      "name": "Brannoch",
+      "visible": true,
+      "description": "The dwarf marches at your right, Dawn-Hammer on his shoulder, singing a rude forge-song under his breath. You could ask about: song.",
+      "dialogue": [
+       {
+        "topic": "song",
+        "response": "'When I was a lad, we sang to the iron. Told it what it was going to be. The iron listened. I think the Star would listen, too, if we sang loud enough.'"
+       }
+      ]
+     }
+    ]
+   },
+   "g_salt_gate": {
+    "id": "g_salt_gate",
+    "name": "The Salt Gate",
+    "description": "A gate of fused salt and coral, forty feet high, glittering white and sick. Beyond it lies the Citadel of Maelthar. Carvings of kneeling figures cover the gate. They are all weeping, and the tears are real.",
+    "exits": {
+     "west": "g_road",
+     "in": "g_courtyard"
+    },
+    "entities": [
+     {
+      "id": "salt_door",
+      "name": "The salt door",
+      "visible": true,
+      "description": "The gate is solid salt and coral. It glitters with a sick, pale light. At its centre is a lantern-shaped hollow.",
+      "item_uses": [
+       {
+        "item": "sister_lantern",
+        "outcome": "You set Ilsabet's lantern in the hollow. The blue flame burns through the salt like a sun through ice. The gate melts, runs down in glittering streams, and falls open. A hush spreads through the Citadel. They know you are coming.",
+        "journal_fact": "Ilsabet's lantern melted the Salt Gate.",
+        "quest_flag": "salt_gate_open"
+       }
+      ]
+     },
+     {
+      "id": "weepers",
+      "name": "The weeping carvings",
+      "visible": true,
+      "description": "Carvings of kneeling figures, their tears running down the salt. Not stone tears. Real ones, brine-bitter on your tongue."
+     }
+    ],
+    "exit_requirements": {
+     "in": [
+      "salt_gate_open"
+     ]
+    }
+   },
+   "g_courtyard": {
+    "id": "g_courtyard",
+    "name": "Courtyard of the Kneeling",
+    "description": "A huge square of salt crystal. Hundreds of men and women kneel in rows, heads bowed, hands in the posture of prayer. Salt has grown over their legs and up to their waists. Standing among them, in glittering white armour, are the Salt-Knights, Maelthar's guard.",
+    "exits": {
+     "out": "g_salt_gate",
+     "north": "g_library",
+     "down": "g_stair"
+    },
+    "entities": [
+     {
+      "id": "salt_knights",
+      "name": "The Salt-Knights",
+      "visible": true,
+      "description": "A dozen knights in armour of crystallised salt. Their faces are blank, their eyes closed, their blades drawn. They stand in a circle around the kneeling crowd. You could ask about: duty.",
+      "dialogue": [
+       {
+        "topic": "duty",
+        "response": "The knights do not speak. They stand, and sway with the tide, and wait."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "gravemourn",
+        "outcome": "You draw Gravemourn. The blade does not scream. It sings, low and sad, and the Salt-Knights falter. Their armour cracks and sloughs away in sheets of salt, revealing exhausted, frightened men. They kneel, weeping. Brannoch's hammer and Ilsabet's arrows disarm the rest. Not a drop of blood is spilled.",
+        "journal_fact": "The Salt-Knights are disarmed, and the way to the stair is open.",
+        "quest_flag": "knights_defeated",
+        "required_quest_flags": [
+         "blade_pact",
+         "salt_gate_open"
+        ],
+        "check": {
+         "rule_id": "g_courtyard.salt_knights.gravemourn",
+         "dice_sides": [
+          20
+         ],
+         "selection": "sum",
+         "target": 9,
+         "operator": "gte",
+         "disclosure": "public"
+        },
+        "failure_outcome": "The knights close in. Gravemourn's grey runes flicker: 'Do not make me kill them.' You wrench the blade around and retreat. Try again."
+       }
+      ]
+     },
+     {
+      "id": "kneeling",
+      "name": "The kneeling crowd",
+      "visible": true,
+      "description": "Hundreds of men and women, salt to their waists, singing a hum that you recognise: the Star's note. They do not stop when you pass. You could ask about: prayer.",
+      "dialogue": [
+       {
+        "topic": "prayer",
+        "response": "A woman looks up. 'Are you here to free us, or to feed it? Everyone says the Star is kind. Everyone is so tired.'"
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "down": [
+      "knights_defeated"
+     ]
+    }
+   },
+   "g_library": {
+    "id": "g_library",
+    "name": "Hall of Sighs",
+    "description": "A round library with shelves of coral. Open books lie on lecterns, each page covered in the writing of a single man, growing less and less sane as the pages go on. A journal bound in sharkskin lies on the largest lectern.",
+    "exits": {
+     "south": "g_courtyard"
+    },
+    "entities": [
+     {
+      "id": "journal",
+      "name": "Maelthar's sharkskin journal",
+      "visible": true,
+      "description": "A fat journal, its binding salt-stained. The last pages are written in a tidy, calm script. The earlier ones tremble. You could ask about: first, last, plea.",
+      "dialogue": [
+       {
+        "topic": "first",
+        "response": "'Day 1: I went into the deep to bargain. I thought: a bell can be rung, a star can be quieted, but if I cannot, I will feed it a city and call that peace.'"
+       },
+       {
+        "topic": "last",
+        "response": "'Day 400: I understand now. It does not wake. It dreams. It dreams the ocean, and the ocean dreams me. I am a dream of a dream. Therefore it is only kind to let it dream undisturbed. They will not see. Only the Bell can wake them. Only the Bell can wake me.'"
+       },
+       {
+        "topic": "plea",
+        "response": "The last line of the journal: 'If a prince of Ysmere should read this: do not kill me. I can't bear to be the last one awake.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "psalter_page",
+        "outcome": "You lay the dry psalter page beside the journal. The two scripts line up: the priest's verse is the missing refrain of a song Maelthar once knew. You read it aloud in a low voice and the library falls silent. You commit it to memory: a lullaby, a verse that does not put the Star to sleep, but tells it, gently, that it is allowed to wake. Maelthar's lost verse.",
+        "journal_fact": "You learned the lullaby that can wake the Star gently.",
+        "quest_flag": "truth_known",
+        "event_id": "g_library.journal.psalter_page"
+       }
+      ]
+     },
+     {
+      "id": "lecterns",
+      "name": "Lecterns of open books",
+      "visible": true,
+      "description": "Dozens of volumes, each open to a different page. They all seem to say the same thing in a different language: 'Rest.'"
+     }
+    ]
+   },
+   "g_stair": {
+    "id": "g_stair",
+    "name": "The Spiral Stair",
+    "description": "A stair of white coral spiralling down into the sea. The walls are transparent and the black water presses on them from outside. In it, far below, vast shapes move without hurry. The stair hums with the Star's dreaming.",
+    "exits": {
+     "up": "g_courtyard",
+     "down": "g_throne"
+    },
+    "entities": [
+     {
+      "id": "walls",
+      "name": "Transparent walls",
+      "visible": true,
+      "description": "The walls are like glass. Black water presses on the other side. Vast shapes move beyond, slow as continents. You could ask about: depth, sing.",
+      "dialogue": [
+       {
+        "topic": "depth",
+        "response": "Gravemourn: 'Do not look at them too long. They have no malice, which is worse.'"
+       },
+       {
+        "topic": "sing",
+        "response": "You hum, quietly, a note from the bell. The shapes outside slow, as if listening."
+       }
+      ]
+     },
+     {
+      "id": "dragon_voice",
+      "name": "Sythariel's roar from above",
+      "visible": true,
+      "description": "Through the water, a faint, golden roar from the sky: she is circling over the citadel, keeping watch."
+     }
+    ]
+   },
+   "g_throne": {
+    "id": "g_throne",
+    "name": "The Deep Throne",
+    "description": "A cavern at the sea floor, lit by the Star's pale light, which falls through a hole in the roof like a column of cold milk. In the centre sits a throne of living coral. On it, a tall man in a white coat, his hair bleached, his eyes sea-green. Behind him, filling the cavern roof, a vast star-shaped Eye peers down, half open.",
+    "exits": {
+     "up": "g_stair",
+     "east": "g_dawn"
+    },
+    "entities": [
+     {
+      "id": "maelthar",
+      "name": "Maelthar, the Pale Regent",
+      "visible": true,
+      "description": "A tall man with bleached hair and sea-green eyes, sitting very still. He wears a coat of pale silk, stained at the hem with salt. He smiles at you with perfect, hollow kindness. You could ask about: welcome, reason, fear, mercy.",
+      "dialogue": [
+       {
+        "topic": "welcome",
+        "response": "'Cousin. You came a long way to disturb the quiet. I understand. I wanted to be the hero, too.'"
+       },
+       {
+        "topic": "reason",
+        "response": "'I went to bargain. I came back understanding. We are small, and the dream is vast, and the dream is kind. I only wanted to spare us the waking.'"
+       },
+       {
+        "topic": "fear",
+        "response": "'Do you know what it is like to hold your breath for four hundred days? To know that the moment you stop, you will drown, and the moment you do not, you are only postponing it?'"
+       },
+       {
+        "topic": "mercy",
+        "response": "'You have a bell. I have a song of one verse. Do you have a second? Because I do not. I have not had a second verse in four hundred days.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "lullaby_verse",
+        "outcome": "You sing the second verse, the one that was missing. Your voice cracks and steadies. Maelthar's eyes widen, then close, and the tears fall freely. 'Oh,' he says. 'Oh. It was so simple.' The colour returns to his hair, auburn and grey. He bows his head. 'Thank you, cousin. Thank you. I was so tired.'",
+        "journal_fact": "Maelthar has been released from the Star's hold.",
+        "quest_flag": "maelthar_redeemed",
+        "required_quest_flags": [
+         "star_sleeps"
+        ]
+       }
+      ]
+     },
+     {
+      "id": "star_eye",
+      "name": "The Eye of Yth-Orrun",
+      "visible": true,
+      "description": "A vast star-shaped Eye fills the roof, half open, pale and patient. Looking at it, you feel the pressure of an ocean in your mind, the temptation to simply let go. You could ask about: dream, despair.",
+      "dialogue": [
+       {
+        "topic": "dream",
+        "response": "You feel the Eye's attention touch you for a moment: not hatred, not love, only a vast, drowsy curiosity, like a child's idly turning an ant over with a finger."
+       },
+       {
+        "topic": "despair",
+        "response": "GRAVEMOURN: 'It does not hate. It does not know. That is why it cannot be fought, only sung to.'"
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "dawnbell",
+        "outcome": "You lift the Dawnbell in both hands and ring it. The note is not loud, but it goes through everything: through water and stone and dream. The great Eye trembles. Ilsabet's lantern flares, Brannoch's hammer rings, and from above comes the roar of the golden dragon. The Eye closes slowly, as a child closes its eyes after a long, strange night. Not dead. Not defeated. Simply, at last, asleep again, with a song in its dream. The sea sighs. The pressure lifts.",
+        "journal_fact": "The Drowned Star sleeps again, soothed by the bell.",
+        "quest_flag": "star_sleeps",
+        "required_quest_flags": [
+         "truth_known",
+         "blade_pact"
+        ]
+       }
+      ]
+     }
+    ],
+    "exit_requirements": {
+     "east": [
+      "star_sleeps",
+      "maelthar_redeemed"
+     ]
+    }
+   },
+   "g_dawn": {
+    "id": "g_dawn",
+    "name": "The Morning After",
+    "description": "The Eye has closed. Above you the roof of the cavern splits and sunlight, true sunlight, pours down through a hundred fathoms of clearing water. You rise to the surface in the arms of your companions. Dawn paints the sea in pink and gold. Far inland, the Dawnbell is still ringing.",
+    "exits": {
+     "west": "g_throne"
+    },
+    "entities": [
+     {
+      "id": "sunrise",
+      "name": "The sunrise",
+      "visible": true,
+      "description": "Pink and gold. Warm. The sea laps gently at a shore that is, at last, a sea shore and not a flood. You could ask about: morning.",
+      "dialogue": [
+       {
+        "topic": "morning",
+        "response": "Brannoch is laughing, Ilsabet is crying, Sythariel is singing something old and brave. Gravemourn hums in your hand. GRAVEMOURN: 'I think I would like to rest now, Kaedrin. Will you plant me somewhere green?'"
+       }
+      ]
+     },
+     {
+      "id": "bell_rope",
+      "name": "The Dawnbell, hung on a coral spar",
+      "visible": true,
+      "description": "Your friends have lifted the Dawnbell onto a spar of coral. A silk rope hangs from its clapper. It waits, with great patience, for the last stroke. You could ask about: future.",
+      "dialogue": [
+       {
+        "topic": "future",
+        "response": "Orrin will write it down. Elder Maud will pretend she knew all along. The lanterns of Emberhollow will light again. The lamps of Ysmere will burn."
+       }
+      ],
+      "item_uses": [
+       {
+        "item": "dawnbell",
+        "outcome": "You pull the rope. The Dawnbell rings the morning over the whole world: over the Greywater, where the drowned choir at last falls silent in peace; over the Frostspine, where the Heartforge roars; over Thornwold, where the Heartwood sings; over Emberhollow, where seven lanterns blaze. Ysmere's dead lamps flicker alight, one by one. And you, Prince of Ashes, last of a cursed line, put down your sword for the first time in your life and watch the sun come up. It is, you find, enough. It is more than enough.",
+        "journal_fact": "The Dawnbell has rung the morning. The long night is over.",
+        "quest_flag": "morning_comes",
+        "required_quest_flags": [
+         "star_sleeps",
+         "maelthar_redeemed"
+        ]
+       }
+      ]
+     }
+    ],
+    "event_id": "dawn-breaks"
+   }
+  }
+ }
+}
