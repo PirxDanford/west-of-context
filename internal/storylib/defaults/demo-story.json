@@ -2,10 +2,11 @@
   "manifest": {
     "format_version": "1.0.0",
     "story_id": "ca86c3ae-5f4d-4cb4-9ee6-14577ac85163",
-    "story_version": "1.0.0",
+    "story_version": "1.1.1",
+    "story_format_version": "1.2.0",
     "title": "Demo Story",
     "language": "en",
-    "minimum_game_version": "1.0.0",
+    "minimum_game_version": "1.0.0-rc.1",
     "author": "West of Context",
     "source": "Built-in demo storyline",
     "attribution": "Original demo for West of Context",
@@ -13,7 +14,7 @@
   },
   "story": {
     "id": "ca86c3ae-5f4d-4cb4-9ee6-14577ac85163",
-    "version": "1.0.0",
+    "version": "1.1.1",
     "title": "Demo Story",
     "start_location": "hall",
     "inventory": ["key"],
@@ -25,15 +26,26 @@
         "name": "Old Hall",
         "description": "A quiet stone hall, with a garden visible to the east.",
         "exits": {"east": "garden"},
+        "puzzles": [{
+          "id": "lamp_riddle",
+          "prompt": "The lamp's speaking dial offers an optional riddle: 'What fills a room but takes up no space?'",
+          "accepted_answers": ["light"],
+          "success_outcome": "The dial clicks at your answer; the lamp shines.",
+          "failure_outcome": "The dial hums but does not accept your answer. You can try again.",
+          "hint": "The answer is what a lamp gives.",
+          "hint_trigger": "request",
+          "quest_flag": "lamp_lit",
+          "journal_fact": "The lamp is lit."
+        }],
         "entities": [{
           "id": "lamp",
           "name": "Brass lamp",
           "visible": true,
-          "description": "A brass lamp with a dark wick.",
+          "description": "A brass lamp with a wick and a speaking dial.",
           "dialogue": [{"topic": "help", "response": "The key fits the lamp's base."}],
           "item_uses": [{
             "item": "key",
-            "outcome": "The key turns and the lamp lights.",
+            "outcome": "The key turns in the base; the lamp shines.",
             "consume": true,
             "journal_fact": "The lamp is lit.",
             "quest_flag": "lamp_lit"

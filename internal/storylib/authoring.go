@@ -154,18 +154,7 @@ func (l *Library) AuthoringDir() (string, error) {
 }
 
 func DefaultPackageFilename(title, version string) string {
-	var slug strings.Builder
-	lastWasSeparator := true
-	for _, char := range strings.ToLower(title) {
-		if char >= 'a' && char <= 'z' || char >= '0' && char <= '9' {
-			slug.WriteRune(char)
-			lastWasSeparator = false
-		} else if !lastWasSeparator {
-			slug.WriteByte('-')
-			lastWasSeparator = true
-		}
-	}
-	name := strings.Trim(slug.String(), "-")
+	name := filenameSlug(title)
 	if name == "" {
 		name = "story"
 	}
@@ -209,11 +198,12 @@ func documentSource(document PackageDocument) (string, []AssetInput, error) {
 
 func summaryFor(manifest Manifest) Summary {
 	return Summary{
-		ID:        manifest.StoryID,
-		Version:   manifest.StoryVersion,
-		Title:     manifest.Title,
-		Author:    manifest.Author,
-		Language:  manifest.Language,
-		Available: true,
+		ID:              manifest.StoryID,
+		Version:         manifest.StoryVersion,
+		Title:           manifest.Title,
+		Author:          manifest.Author,
+		Language:        manifest.Language,
+		Available:       true,
+		ContentAdvisory: contentAdvisory(manifest.AgeAssessments),
 	}
 }

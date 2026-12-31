@@ -47,7 +47,7 @@ func loadSceneImage(input displayGameImageInput) ([]byte, string, int, int, erro
 	var err error
 	if input.ImagePath != "" {
 		imageData, err = readSceneImageFile(input.ImagePath)
-	} else if base64.StdEncoding.DecodedLen(len(input.ImageBase64)) > maxSceneImageBytes {
+	} else if len(input.ImageBase64) > base64.StdEncoding.EncodedLen(maxSceneImageBytes) {
 		err = fmt.Errorf("image size must be between 1 byte and %d bytes", maxSceneImageBytes)
 	} else if imageData, err = base64.StdEncoding.DecodeString(input.ImageBase64); err != nil {
 		err = fmt.Errorf("decode base64 image: %w", err)

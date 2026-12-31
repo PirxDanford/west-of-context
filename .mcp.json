@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "westOfContext": {
+      "type": "http",
+      "url": "http://127.0.0.1:31415/mcp",
+      "headers": {
+        "Authorization": "Bearer 1vSDgJCka15cGdY20tAtmkGQXV8pN1NCoa45TcwMRCI"
+      }
+    }
+  }
+}

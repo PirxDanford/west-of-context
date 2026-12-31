@@ -31,6 +31,7 @@ The initial validation order follows ADR 0007: Windows first, Linux second, and 
 - Define packaged keyboard and screen-reader checks for Windows Narrator/NVDA, Linux Orca, and macOS VoiceOver when macOS is supported.
 - Select minimum VS Code Copilot, Claude Code, and Cursor versions and verify the copied HTTP MCP setup against them.
 - Automate per-platform build and test gates where the required native runners are available.
+- Package the RFC 0010 replay encoder with supported releases and review codec distribution and patent obligations.
 
 ### Platform validation baseline
 
@@ -50,6 +51,7 @@ A platform release candidate must pass all of the following on a clean install:
 - The app connects using the documented MCP configuration in every client/version selected for the release matrix.
 - Keyboard navigation, accessible names, focus visibility, live status announcements, and text scaling are checked with the platform's named screen readers.
 - Upgrade and uninstall behavior preserves or removes local saves and story data only as documented; Steam launch and shutdown follow the same lifecycle contract.
+- The packaged replay encoder is available without a developer toolchain, produces playable exports, and has passed applicable distribution licensing review.
 
 Keep test evidence with the release workflow. Do not describe a screen reader, client version, package format, or operating system as supported until its required checks pass.
 

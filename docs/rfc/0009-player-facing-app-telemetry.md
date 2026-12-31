@@ -1,109 +1,80 @@
-# RFC 0009: Player-Facing App Telemetry
+# RFC 0009: Player-Reviewed Diagnostic Reports
 
-Status: Draft  
+Status: Implemented
 Author: Project contributors  
 Date: 2026-09-30
 
+Implementation evidence: the on-demand allow-listed snapshot is built by [diagnostic_report.go](../../internal/gameui/diagnostic_report.go), using coarse connection-error categories from [controller.go](../../internal/gameui/controller.go). The review, confirmation, copy, and browser-launch flow is in [frontend/index.html](../../internal/gameui/frontend/index.html) and [frontend/app.js](../../internal/gameui/frontend/app.js); the public GitHub bug-report form is [.github/ISSUE_TEMPLATE/bug-report.yml](../../.github/ISSUE_TEMPLATE/bug-report.yml). [wails_window_test.go](../../internal/gameui/wails_window_test.go) checks the report allow-list, on-demand collection, and that only the currently reviewed report can be shared. Go tests pass.
+
 ## Summary
 
-Propose optional telemetry collection by the player-facing desktop app to understand product usage and reliability, and to gather evidence before deciding whether MCP scene/context payloads need optimization. Telemetry is separate from authoritative game history, MCP process diagnostics, portable saves, and voluntary player reports. This RFC does not itself decide that protocol optimization is needed or prescribe a change.
+Provide an on-demand diagnostic report in the player-facing app. The player reviews and may copy the report, confirms before opening the project's GitHub bug-report form, and independently submits the issue. The app does not collect usage telemetry in the background or submit issues automatically.
+
+This replaces the earlier proposal for opt-in ongoing app telemetry. It does not change MCP diagnostics or authorize data collection by external MCP hosts.
 
 ## Motivation
 
-The app currently has no product telemetry. Without it, maintainers have little evidence about which app workflows are used, where players encounter errors, or whether a release affects reliability. Telemetry could help prioritize improvements, but game sessions may contain personal, creative, or sensitive content. Collection must therefore be explicit, minimal, and reviewable.
+Players and maintainers need a way to share useful, reproducible diagnostic information without recording gameplay or operating a separate collection service. A report assembled on demand is visible to the player before sharing and does not require the app to retain a history of usage.
 
-RFC 0004 defines MCP process diagnostics and explicitly keeps general request telemetry disabled. This RFC proposes a separate policy for the player-facing app; it does not change the MCP protocol contract or authorize automatic collection by external MCP hosts.
+GitHub issues are the reporting channel. The repository is public; issues and their contents are visible to everyone and associated with the submitting GitHub account.
 
 ## Guide-level explanation
 
-Telemetry is a small, structured report about app behavior, not a recording of play. It may describe an event such as opening the library, starting a game, switching views, exporting a save, or encountering a broad error category. It must not contain what the player typed, what a narrator/model answered, story prose, save contents, or generated media.
+The player chooses **Report issue** in the top-right of the game window. The app gathers the approved information at that moment and displays the exact report for review. Copying requires no additional confirmation; opening the GitHub issue form does. The player pastes and may edit the report, then independently submits the issue; the app never submits it on their behalf.
 
-The initial recommendation is that telemetry is off until the player explicitly opts in. The app should explain the categories collected and provide a persistent way to turn collection off. Turning it off stops future collection and removes any locally queued, unsent telemetry.
-
-Telemetry must never change game behavior, create or resolve game actions, advance a state revision, or become part of game history or a portable save. The player can still play normally with telemetry disabled or without a network connection.
+Issues and their contents are public and associated with the submitting GitHub account. The report preview explains clipboard retention, and the app warns the player before opening GitHub. Submitting an issue requires an account with permission to create one; players can cancel without affecting play.
 
 ## Reference-level explanation
 
-### Scope
+### Collection and report contents
 
-- Define the telemetry categories, event schema, and privacy boundary for the native player-facing app.
-- Define consent, settings, collection start/stop, offline handling, export/transmission, retention, and deletion behavior.
-- Permit instrumentation of app-owned UI workflows and coarse outcomes from the app's own MCP/game integration, without recording request or response content.
-- Keep server diagnostics, action history, save contents, crash dumps, and voluntary player feedback under their existing or separate contracts.
+- Gather data only when the player explicitly requests a report. Do not retain activity counters, event histories, timing samples, or queues in anticipation of a future report.
+- Include report schema version `1`, the shared product version, operating-system family, MCP listener state (`running`, `stopped`, or `unavailable`), and a broad connection issue category when available. The only issue categories are `credential store unavailable`, `listener could not start`, and `listener stopped`; a running listener reports `none`, and unrecognized or missing states report `unavailable`.
+- Do not infer past usage, reliability, performance, or request and response sizes from a single on-demand snapshot. Unavailable information must be omitted or marked unavailable, not fabricated.
+- Do not add fields without a separate privacy and purpose review.
+- Do not read game saves, action history, request or response payloads, process logs, or external client data to populate the report.
+- Report generation must not change game behavior, state revisions, game history, portable saves, or replay exports.
 
-### Candidate event categories
+The report must not include player prompts, conversations, model output, story text, dialogue, game or story identifiers, save contents, action history, images, audio, video, credentials, bearer tokens, local paths, filenames, account identifiers, or device fingerprints. The app must not attach files or media automatically.
 
-The following allow-listed event categories are candidates for an initial release:
+### Review and GitHub submission
 
-- **Usage:** app launch/exit, library or play view opened, game started/resumed, and save import/export completed.
-- **Reliability:** operation category, applied/rejected/failed result class, and a stable broad error category.
-- **Performance:** coarse duration buckets for selected app operations, such as launch, game start, save/load, or view refresh.
-- **Presentation:** modality requested and success/failure category, without image, audio, SVG, or generated content.
-- **Protocol efficiency (candidate):** coarse size buckets and timing for scene/context responses and media request handling, without storing payloads or content. This may help establish whether clients or the app encounter a measurable size or latency problem.
+1. The player selects **Report issue** and reviews the complete report in the app.
+2. The player may select **Copy report** without an additional confirmation. The app copies only the exact report currently displayed.
+3. The player may confirm **Open GitHub issue**. The app opens the repository's bug-report form, which asks what happened, expected behavior, reproduction steps, and the optional report.
+4. The player pastes and may edit the report, then independently decides whether to submit it in GitHub. The app does not use a GitHub token, create an issue via the API, or send report contents in a URL.
 
-Each event must have a schema version and a documented purpose. The app must use an allow-list; arbitrary event names or fields must not be emitted. Exact event selection is unresolved and should be justified by a product question that the measurement can answer. Protocol optimization is a future decision: measurements may show there is no problem, in which case no optimization proposal is needed.
+The issue form does not replace the in-app preview or the player's final review. Clipboard contents may remain available to other applications or clipboard history according to the operating system; the app explains this before copying.
 
-### Prohibited data
+### Storage, deletion, and failure behavior
 
-Telemetry must not include:
+The generated report exists in memory only for the current review. Cancelling or closing the report discards the app's copy. Copying is allowed only for the exact report currently under review. The app does not persist reports, add them to saves, queue them for later, or transmit them.
 
-- Player prompts, typed text, chat history, narrator instructions, model answers, or tool argument/result bodies.
-- Story text, dialogue, journal content, custom story identifiers, save data, or action-history entries.
-- Images, audio, SVG, generated presentation, filenames, filesystem paths, or other local content.
-- Replay-video exports or their contents; a player-initiated export is not a telemetry event or attachment.
-- Account identifiers, device fingerprints, IP-derived identifiers, or stable game IDs.
+Once copied or submitted, data is outside the app's control. GitHub's visibility and deletion behavior, browser history, and clipboard handling are governed by those services and the operating system; the app must not promise it can erase copies.
 
-The app may include its own version, operating-system family, protocol version, a coarse feature category, and a random session-scoped identifier when needed to group events from one app run. A persistent installation identifier is not proposed for the initial version; any exception requires a separate privacy justification and user control.
-
-### Consent and settings
-
-Telemetry is opt-in. The app must not send telemetry before the player has enabled it. The settings view should show a plain-language explanation of the categories, collection purpose, recipient, and retention policy before consent is requested.
-
-The player must be able to disable telemetry at any time without affecting game functionality. The opt-in state must be visible in app settings and survive restarts. If the app supports separate usage, reliability, or performance controls, each category must be independently described; otherwise, one clearly scoped toggle is preferable to ambiguous bundled consent.
-
-### Storage and transmission
-
-No telemetry is written to portable game saves, replay-video exports, or mixed into the authoritative gameplay-action store. The app may buffer a bounded number of events locally while the player has opted in and the network is unavailable. Disabling telemetry must discard unsent events. See [RFC 0010](0010-session-replay-video-export.md) for the separate player-initiated video-export proposal.
-
-The project has not selected a collection endpoint, deployment operator, or retention period. Before enabling transmission, the project must document the endpoint and data recipient, transport security, event retention/deletion schedule, and how players can request deletion when events are linked to an identifier. Third-party analytics SDKs are not part of this proposal.
-
-### Voluntary feedback
-
-A player-authored feedback report is not telemetry. If the app later provides a feedback action, the player must review and explicitly submit its contents. It must not attach a save, transcript, prompt, model output, or media automatically. Feedback submission must remain separate from the telemetry toggle and must not be required for play.
-
-### Failure behavior
-
-Telemetry collection, buffering, or transmission failures must not block startup, gameplay, save/load, or MCP requests. The app must not retry indefinitely or let telemetry failures alter game results. Telemetry-specific diagnostic logs must not include prohibited data.
+An unavailable approved field is marked `unavailable`. A failure to generate a report, copy it, or open the issue form is communicated to the player and does not interrupt gameplay. No operation retries or submits in the background.
 
 ## Non-goals
 
-- Collecting prompts, model responses, or conversation transcripts.
-- Saving telemetry in portable game saves or using it as a replacement for action history.
-- Measuring, ranking, or certifying models or MCP clients.
-- Automatically submitting player feedback or uploading gameplay content.
-- Selecting an analytics vendor or defining hosted account infrastructure in this RFC.
+- Background collection or automatic transmission of usage, reliability, performance, or MCP request telemetry.
+- Measuring past activity that was not recorded, or using the report to establish protocol payload-size or latency distributions.
+- Collecting gameplay content, external conversations, files, or generated media.
+- Providing a hosted collector, email integration, GitHub authentication, or an app-managed issue-submission API.
+- Replacing authoritative action history, process diagnostics, or a player-written bug description.
 
 ## Drawbacks
 
-Opt-in telemetry yields less data than default-on collection and may underrepresent players who encounter difficulties. Event schemas and consent settings create maintenance work. Even coarse events can reveal behavioral patterns, and durable offline queues add local data-handling obligations.
+On-demand snapshots cannot show historical usage or intermittent problems unless the player describes them. Public GitHub issues expose submitted content and the user's GitHub identity, and require an appropriate account. Copying also relies on the system clipboard. Maintainers may need to ask follow-up questions.
 
 ## Rationale and alternatives
 
-[Visual Studio Code's telemetry controls](https://code.visualstudio.com/docs/configure/telemetry) distinguish usage, error, and crash reporting and let users turn telemetry off. This is useful precedent for explicit categories and a persistent control, not a policy to copy directly. [OpenTelemetry metrics](https://opentelemetry.io/docs/concepts/signals/metrics/) describe aggregated measurements, while [traces](https://opentelemetry.io/docs/concepts/signals/traces/) describe individual operation lifecycles. These are optional implementation vocabularies; they do not decide consent, purpose, or retention.
+Player-reviewed GitHub issues provide a familiar reporting workflow without operating a telemetry service. Email could offer a less public channel but requires an email client and reveals the sender's address to the recipient. An automatic collector or ongoing opt-in event store could answer more usage questions, but introduces collection, storage, consent, and retention obligations that this proposal avoids.
 
-Alternatives include collecting nothing, enabling opt-in aggregate telemetry, collecting identifiable usage analytics, or storing full request/response traces. This proposal favors opt-in, content-free app events. Identifiable analytics and full payload capture are rejected because they exceed what is needed to learn which app workflows work and would create unnecessary privacy risk.
+Any future ongoing telemetry or alternative submission channel requires a separate proposal and privacy review; this report does not authorize either.
 
 ## Unresolved questions
 
-- Which candidate event categories answer concrete product questions well enough to justify collection?
-- Should consent be one opt-in for all approved categories, or separate opt-ins for usage and reliability/performance data?
-- Should offline telemetry be buffered at all, and if so, what size and expiration limit should apply?
-- What service, if any, will receive telemetry, who operates it, and what retention/deletion period is supportable?
-- Is a persistent pseudonymous installation identifier necessary, or are session-scoped events sufficient?
-
-## Future possibilities
-
-If telemetry is approved, a later implementation proposal should provide an event registry, data-flow and retention details, UI consent copy, deletion behavior, and tests proving disabled telemetry sends and stores nothing. Hosted or multiplayer operation requires a separate threat-model and data-governance review.
+None. Any new report fields or reporting channels require a separate privacy and purpose review.
 
 ## Related records
 

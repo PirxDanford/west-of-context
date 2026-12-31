@@ -1,0 +1,32 @@
+name: Bug report
+description: Report a problem with West of Context
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues in a public repository are public and linked to your GitHub account.
+        Review everything before submitting. Do not include credentials, private
+        conversations, saves, paths, or other sensitive information.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: Describe the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that lead to the problem.
+  - type: textarea
+    id: diagnostic-report
+    attributes:
+      label: Diagnostic report
+      description: Optionally paste the report you reviewed and copied from the game.
+      render: text

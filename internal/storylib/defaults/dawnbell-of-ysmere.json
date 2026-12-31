@@ -2,11 +2,11 @@
  "manifest": {
   "format_version": "1.0.0",
   "story_id": "d2f8a6c1-93b7-4e5a-8c0d-3a71b94e2f58",
-  "story_version": "1.0.0",
+  "story_version": "1.1.1",
   "title": "The Dawnbell of Ysmere",
   "language": "en",
-  "story_format_version": "1.1.0",
-  "minimum_game_version": "1.1.0",
+  "story_format_version": "1.2.0",
+  "minimum_game_version": "1.0.0-rc.1",
   "author": "West of Context",
   "source": "Built-in storyline",
   "attribution": "Original scenario for West of Context",
@@ -14,7 +14,7 @@
  },
  "story": {
   "id": "d2f8a6c1-93b7-4e5a-8c0d-3a71b94e2f58",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "title": "The Dawnbell of Ysmere",
   "start_location": "a_green",
   "inventory": [
@@ -764,7 +764,7 @@
       "id": "exit_mark",
       "name": "Bronze mark on the floor",
       "visible": true,
-      "description": "A bronze circle set into the floor with a single word: 'REMEMBER.'",
+      "description": "A bronze circle set into the floor. Around it, an inscription reads: 'REMEMBER: HOLD THE LIGHT-SEED HERE TO WAKE THE WAY TO THE HEARTWOOD.'",
       "item_uses": [
        {
         "item": "lightseed",
@@ -803,6 +803,7 @@
        {
         "item": "lightseed",
         "outcome": "You press the lightseed into the hollow. The roots take it, the bark flushes green, and a bright, clear note rings through the wood. A white shard drops into your hand: the Tone of Root.",
+        "consume": true,
         "journal_fact": "You hold the Tone of Root.",
         "event_id": "b_heartwood.spirit_tree.lightseed",
         "check": {
@@ -1174,6 +1175,19 @@
     "exits": {
      "west": "c_nave"
     },
+    "puzzles": [
+     {
+      "id": "blind_your_ears",
+      "prompt": "The inscription says to blind your ears before facing the choir. Which of these would help you do that?",
+      "choices": ["Wax plugs", "A salt charm", "A lantern"],
+      "accepted_answers": ["Wax plugs"],
+      "success_outcome": "The meaning of the inscription becomes clear: the wax can muffle the choir. You will still need to put it in your ears.",
+      "failure_outcome": "That would not block the song. The inscription remains for you to consider.",
+      "hint": "Ask the wall inscription about its hint.",
+      "hint_trigger": "request",
+      "journal_fact": "The tide-priests' inscription suggests wax for the ears and salt for the heart before approaching the choir."
+     }
+    ],
     "entities": [
      {
       "id": "coffins",
@@ -1833,6 +1847,7 @@
        {
         "item": "dragon_egg",
         "outcome": "You lay the wrapped egg between her great paws. A long, shuddering breath goes through the dragon. The egg's shell glows with new warmth. Sythariel's eyes open fully, bright as molten gold, and she curls herself around it with a low, trembling hum. 'Take my Tone, small prince. Take my wings, too. Let us finish this.' A last white shard drops from her scales into your palm: the Tone of Sky.",
+        "consume": true,
         "journal_fact": "Sythariel has risen to fight at your side. You hold the Tone of Sky.",
         "quest_flag": "dragon_allied",
         "event_id": "e_cave.sythariel.dragon_egg"
@@ -2188,7 +2203,7 @@
        },
        {
         "item": "dawn_hammer",
-        "outcome": "You lift the Dawn-Hammer and bring it down upon the five shards. The sound is not a crash but a chord, five tones resolving into one: warm, green, deep, red, bright. The shards flow together in white fire and rise into the shape of a bell the size of a house. It hangs in the air, ringing softly, perfect and unbroken. Gravemourn hums in your hand: 'Oh. Oh, that is what it sounded like.' Above you, through stone and earth and salt, you hear the dragon roar in answer.",
+        "outcome": "You lift the Dawn-Hammer and bring it down upon the five shards. The sound is not a crash but a chord, five tones resolving into one: warm, green, deep, red, bright. The shards flow together in white fire and rise into the shape of a bell small enough to carry. It hangs in the air, ringing softly, perfect and unbroken. Gravemourn hums in your hand: 'Oh. Oh, that is what it sounded like.' Above you, through stone and earth and salt, you hear the dragon roar in answer.",
         "journal_fact": "The Dawnbell is whole. Its note rings through Ysmere.",
         "quest_flag": "dawnbell_forged",
         "required_quest_flags": [
@@ -2544,7 +2559,7 @@
    "g_dawn": {
     "id": "g_dawn",
     "name": "The Morning After",
-    "description": "The Eye has closed. Above you the roof of the cavern splits and sunlight, true sunlight, pours down through a hundred fathoms of clearing water. You rise to the surface in the arms of your companions. Dawn paints the sea in pink and gold. Far inland, the Dawnbell is still ringing.",
+    "description": "The Eye has closed. Above you the roof of the cavern splits and sunlight, true sunlight, pours down through a hundred fathoms of clearing water. You rise to the surface in the arms of your companions. Dawn paints the sea in pink and gold. The Dawnbell's note still rings far inland.",
     "exits": {
      "west": "g_throne"
     },

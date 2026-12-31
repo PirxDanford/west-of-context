@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,7 +14,9 @@ import (
 	"strings"
 	"sync"
 
+	westofcontext "github.com/PirxDanford/west-of-context"
 	"github.com/PirxDanford/west-of-context/internal/game"
+	"github.com/PirxDanford/west-of-context/internal/librarylock"
 	"github.com/PirxDanford/west-of-context/internal/storylib"
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -79,6 +82,18 @@ func (w *Window) GetContentRoot() string {
 	return w.library.Root()
 }
 
+func (w *Window) GetAuthoringGuide() string {
+	return AuthoringGuide()
+}
+
+func (w *Window) GetReadme() string {
+	return westofcontext.Readme
+}
+
+func (w *Window) GetAgeRatingSystems() []storylib.AgeRatingSystem {
+	return storylib.AgeRatingSystems()
+}
+
 func (w *Window) CopyAuthoringGuide() error {
 	if w.ctx == nil {
 		return errors.New("authoring app is not ready")
@@ -126,8 +141,16 @@ func (w *Window) OpenStory() (storylib.PackageDocument, error) {
 	if err != nil {
 		return storylib.PackageDocument{}, err
 	}
+	inLibrary, err := w.isLibraryPath(filename)
+	if err != nil {
+		return storylib.PackageDocument{}, err
+	}
 	w.mu.Lock()
-	w.currentPath = filename
+	if inLibrary {
+		w.currentPath = ""
+	} else {
+		w.currentPath = filename
+	}
 	w.mu.Unlock()
 	w.rememberLastStory(filename)
 	return document, nil
@@ -142,45 +165,72 @@ func (w *Window) lastStoryFile() (string, error) {
 }
 
 func (w *Window) rememberLastStory(path string) {
-	if file, err := w.lastStoryFile(); err == nil {
-		_ = os.WriteFile(file, []byte(path), 0o644)
+	file, err := w.lastStoryFile()
+	if err == nil {
+		err = os.WriteFile(file, []byte(path), 0o644)
+	}
+	if err != nil {
+		if w.ctx != nil {
+			wailsruntime.LogErrorf(w.ctx, "could not remember the recent story: %v", err)
+		} else {
+			log.Printf("could not remember the recent story: %v", err)
+		}
 	}
 }
 
 // LastStoryName returns the file name of the most recently opened or saved story, or "" if it no longer exists.
 func (w *Window) LastStoryName() string {
-	file, err := w.lastStoryFile()
+	path, err := w.lastStoryPath()
 	if err != nil {
-		return ""
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return ""
-	}
-	path := strings.TrimSpace(string(data))
-	if info, err := os.Stat(path); err != nil || info.IsDir() {
 		return ""
 	}
 	return filepath.Base(path)
 }
 
-func (w *Window) ContinueLastStory() (storylib.PackageDocument, error) {
+func (w *Window) lastStoryPath() (string, error) {
 	file, err := w.lastStoryFile()
 	if err != nil {
-		return storylib.PackageDocument{}, err
+		return "", err
 	}
 	data, err := os.ReadFile(file)
 	if err != nil {
-		return storylib.PackageDocument{}, errors.New("there is no previous story to continue")
+		if errors.Is(err, os.ErrNotExist) {
+			return "", errors.New("there is no previous story to continue")
+		}
+		return "", fmt.Errorf("read recent story: %w", err)
 	}
 	filename := strings.TrimSpace(string(data))
+	info, err := os.Stat(filename)
+	if err != nil {
+		return "", fmt.Errorf("inspect recent story: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return "", errors.New("the recent story is not a regular file")
+	}
+	return filename, nil
+}
+
+func (w *Window) ContinueLastStory() (storylib.PackageDocument, error) {
+	filename, err := w.lastStoryPath()
+	if err != nil {
+		return storylib.PackageDocument{}, err
+	}
 	document, err := w.library.OpenPackageFile(filename)
 	if err != nil {
 		return storylib.PackageDocument{}, err
 	}
+	inLibrary, err := w.isLibraryPath(filename)
+	if err != nil {
+		return storylib.PackageDocument{}, err
+	}
 	w.mu.Lock()
-	w.currentPath = filename
+	if inLibrary {
+		w.currentPath = ""
+	} else {
+		w.currentPath = filename
+	}
 	w.mu.Unlock()
+	w.rememberLastStory(filename)
 	return document, nil
 }
 
@@ -200,7 +250,7 @@ func (w *Window) SaveStory(document storylib.PackageDocument) (storylib.Summary,
 			return storylib.Summary{}, err
 		}
 	}
-	summary, err := w.library.ExportPackageFile(filename, document)
+	summary, err := w.exportPackage(filename, document)
 	if err != nil {
 		return storylib.Summary{}, err
 	}
@@ -216,11 +266,54 @@ func (w *Window) ExportStory(document storylib.PackageDocument) (storylib.Summar
 	if err != nil || filename == "" {
 		return storylib.Summary{}, err
 	}
+	return w.exportPackage(filename, document)
+}
+
+func (w *Window) exportPackage(filename string, document storylib.PackageDocument) (storylib.Summary, error) {
+	inLibrary, err := w.isLibraryPath(filename)
+	if err != nil {
+		return storylib.Summary{}, err
+	}
+	if inLibrary {
+		return storylib.Summary{}, errors.New("save or export outside the game story library; use Add to game to install a story")
+	}
 	return w.library.ExportPackageFile(filename, document)
 }
 
+func (w *Window) isLibraryPath(filename string) (bool, error) {
+	directory, err := filepath.EvalSymlinks(filepath.Dir(filename))
+	if err != nil {
+		return false, fmt.Errorf("resolve story directory: %w", err)
+	}
+	root, err := filepath.EvalSymlinks(w.library.Root())
+	if err != nil {
+		return false, fmt.Errorf("resolve story library: %w", err)
+	}
+	directory, err = filepath.Abs(directory)
+	if err != nil {
+		return false, err
+	}
+	root, err = filepath.Abs(root)
+	if err != nil {
+		return false, err
+	}
+	relative, err := filepath.Rel(root, directory)
+	if err != nil {
+		if filepath.VolumeName(root) != filepath.VolumeName(directory) {
+			return false, nil
+		}
+		return false, fmt.Errorf("compare story directory with library: %w", err)
+	}
+	return relative == "." || (relative != ".." && !strings.HasPrefix(relative, ".."+string(filepath.Separator))), nil
+}
+
 func (w *Window) InstallStory(document storylib.PackageDocument, replace bool) (storylib.Summary, error) {
-	return w.library.InstallDocument(document, replace)
+	owner, err := librarylock.Acquire(w.library.Root())
+	if err != nil {
+		return storylib.Summary{}, fmt.Errorf("story library is in use: %w", err)
+	}
+	summary, installErr := w.library.InstallDocument(document, replace)
+	return summary, errors.Join(installErr, owner.Close())
 }
 
 func (w *Window) PlaytestStory(document storylib.PackageDocument) (bool, error) {

@@ -37,6 +37,144 @@ func testStory() Storyline {
 	}
 }
 
+func TestDiscoveredMapHidesUnvisitedDestinationsAndSurvivesSave(t *testing.T) {
+	story := testStory()
+	story.Locations["garden"] = Location{ID: "garden", Name: "Garden", Exits: map[string]string{"west": "hall", "east": "vault"}}
+	story.Locations["vault"] = Location{ID: "vault", Name: "Secret Vault"}
+	engine := NewEngine("1.0.0")
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial, err := engine.GetGameContext(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(initial.DiscoveredMap) != 1 || len(initial.Location.Exits) != 1 ||
+		initial.Location.Exits[0].Location != "" || initial.Location.Exits[0].Name != "" {
+		t.Fatalf("initial context exposes undiscovered places: %#v", initial)
+	}
+	if _, err := engine.Move(started.ID, "east", VerbosityNormal); err != nil {
+		t.Fatal(err)
+	}
+	data, err := engine.ExportSave(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := engine.ImportSave(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context, err := engine.GetGameContext(restored.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(context.DiscoveredMap) != 2 || len(context.Location.Exits) != 2 ||
+		context.Location.Exits[0].Name != "" || context.Location.Exits[0].Location != "" ||
+		context.Location.Exits[1].Name != "Old Hall" || context.Location.Exits[1].Location != "hall" {
+		t.Fatalf("restored discovered map = %#v; exits = %#v", context.DiscoveredMap, context.Location.Exits)
+	}
+	for _, location := range context.DiscoveredMap {
+		if location.ID == "vault" || location.Name == "Secret Vault" {
+			t.Fatalf("undiscovered location is visible: %#v", location)
+		}
+	}
+	initialScene, err := engine.InitialScene(restored.ID)
+	if err != nil || initialScene.Exits[0].Name != "" {
+		t.Fatalf("initial replay leaks a future destination: %#v, %v", initialScene, err)
+	}
+}
+
+func TestPuzzleAnswersHintsAndEffectsSurviveSave(t *testing.T) {
+	story := testStory()
+	story.QuestFlags = map[string]bool{"opened": false}
+	story.Events = map[string]StoryEvent{"solved": {GrantItems: []string{"key"}}}
+	hall := story.Locations["hall"]
+	hall.Puzzles = []Puzzle{{
+		ID: "riddle", Prompt: "What shines?", AcceptedAnswers: []string{"sun", "star"},
+		SuccessOutcome: "The lock opens.", FailureOutcome: "Try again.", QuestFlag: "opened",
+		JournalFact: "The lock is open.", EventID: "solved", Hint: "Look up.",
+		HintTrigger: "after_attempts", HintAfter: 1, CloseAfter: 2,
+		CloseExit: &PuzzleExit{Location: "hall", Direction: "east"},
+	}}
+	story.Locations["hall"] = hall
+	engine := NewEngine("1.0.0")
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatal(err)
+	}
+	context, err := engine.GetGameContext(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(context)
+	if err != nil || strings.Contains(string(raw), "sun") || strings.Contains(string(raw), "Look up.") {
+		t.Fatalf("puzzle context exposes secret: %s (%v)", raw, err)
+	}
+	failed, err := engine.AnswerPuzzle(started.ID, "riddle", "moon", VerbosityNormal)
+	if err != nil || !strings.Contains(failed.Outcome, "Incorrect.") || !strings.Contains(failed.Outcome, "Look up.") {
+		t.Fatalf("failed answer = %#v, %v", failed, err)
+	}
+	data, err := engine.ExportSave(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := engine.ImportSave(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	solved, err := engine.AnswerPuzzle(restored.ID, "riddle", "  StAr  ", VerbosityNormal)
+	if err != nil || !strings.Contains(solved.Outcome, "Correct.") {
+		t.Fatalf("correct answer = %#v, %v", solved, err)
+	}
+	context, err = engine.GetGameContext(restored.ID)
+	if err != nil || !contains(context.Inventory, "key") || !contains(context.Journal, "The lock is open.") ||
+		len(context.Location.Puzzles) != 1 || !context.Location.Puzzles[0].Solved || context.Location.Puzzles[0].Attempts != 2 {
+		t.Fatalf("puzzle result = %#v, %v", context, err)
+	}
+	moved, err := engine.Move(restored.ID, "east", VerbosityNormal)
+	if err != nil || moved.Status != ActionApplied {
+		t.Fatalf("correct answer must not count as a closing failure: %#v, %v", moved, err)
+	}
+}
+
+func TestPuzzleFailurePermanentlyClosesExitAfterReload(t *testing.T) {
+	story := testStory()
+	hall := story.Locations["hall"]
+	hall.Puzzles = []Puzzle{{
+		ID: "lock", Prompt: "Choose.", Choices: []string{"yes", "no"}, AcceptedAnswers: []string{"yes"},
+		SuccessOutcome: "Open.", FailureOutcome: "Wrong.", AttemptLimit: 2,
+		CloseAfter: 1, CloseExit: &PuzzleExit{Location: "hall", Direction: "east"},
+		Hint: "Pick yes.", HintTrigger: "request",
+	}}
+	story.Locations["hall"] = hall
+	engine := NewEngine("1.0.0")
+	started, err := engine.StartGame(story)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := engine.AnswerPuzzle(started.ID, "lock", "invalid", VerbosityNormal); err != nil || result.Status != ActionRejected {
+		t.Fatalf("invalid choice = %#v, %v", result, err)
+	}
+	if result, err := engine.RequestPuzzleHint(started.ID, "lock", VerbosityNormal); err != nil || result.Outcome != "Pick yes." {
+		t.Fatalf("requested hint = %#v, %v", result, err)
+	}
+	if _, err := engine.AnswerPuzzle(started.ID, "lock", "no", VerbosityNormal); err != nil {
+		t.Fatal(err)
+	}
+	data, err := engine.ExportSave(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := engine.ImportSave(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := engine.Move(restored.ID, "east", VerbosityNormal); err != nil || result.ReasonCode != "exit_closed" {
+		t.Fatalf("closed exit = %#v, %v", result, err)
+	}
+}
+
 func startTestGame(t *testing.T, engine *Engine) string {
 	t.Helper()
 
@@ -51,6 +189,39 @@ func startTestGame(t *testing.T, engine *Engine) string {
 		t.Fatalf("GameVersion = %q, want 1.4.0", created.GameVersion)
 	}
 	return created.ID
+}
+
+func TestReleaseCandidateSaveRoundTripAndVersionOrdering(t *testing.T) {
+	engine := NewEngine(CurrentGameVersion)
+	started, err := engine.StartGame(testStory())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.Look(started.ID, VerbosityNormal); err != nil {
+		t.Fatal(err)
+	}
+	data, err := engine.ExportSave(started.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := engine.ImportSave(data); err != nil {
+		t.Fatalf("ImportSave(release candidate) error = %v", err)
+	}
+	for _, test := range []struct {
+		saved, current string
+		want           bool
+	}{
+		{"1.0.0-rc.1", "1.0.0-rc.1", true},
+		{"1.0.0-rc.1", "1.0.0-rc.2", true},
+		{"1.0.0-rc.2", "1.0.0-rc.1", false},
+		{"1.0.0", "1.0.0-rc.1", false},
+		{"1.0.0-rc.1", "1.0.0", true},
+		{"1.0.0-", "1.0.0", false},
+	} {
+		if got := gameVersionSupportedBy(test.saved, test.current); got != test.want {
+			t.Errorf("gameVersionSupportedBy(%q, %q) = %v, want %v", test.saved, test.current, got, test.want)
+		}
+	}
 }
 
 func TestSessionTimestampsPersistAndLegacySavesUseFileTime(t *testing.T) {
@@ -1096,7 +1267,7 @@ func TestImportSaveAcceptsOlderGameVersionAndRejectsFutureVersion(t *testing.T) 
 	if _, err := engine.ImportSave([]byte(futureVersionSave)); !errors.Is(err, ErrSaveIncompatible) {
 		t.Fatalf("ImportSave(future game version) error = %v, want ErrSaveIncompatible", err)
 	}
-	envelope.StoryFormatVersion = "1.2.0"
+	envelope.StoryFormatVersion = "1.3.0"
 	futureStoryFormatSave, err := marshalSave(envelope)
 	if err != nil {
 		t.Fatalf("marshal future-story-format save: %v", err)
@@ -1232,7 +1403,7 @@ func TestTakeItemIsExplicitAndRemainsCollectedAfterConsumptionAndReload(t *testi
 	location := story.Locations["hall"]
 	location.Entities[0].ItemUses = []ItemUse{{Item: "relic", Outcome: "The relic is absorbed by the lamp.", Consume: true}}
 	location.Entities = append(location.Entities, Entity{
-		ID: "relic", Name: "Brass relic", Visible: true, PickupItem: "relic", PickupEventID: "relic-found",
+		ID: "relic", Name: "Stone pedestal", Visible: true, PickupItem: "relic", PickupEventID: "relic-found",
 	})
 	story.Locations["hall"] = location
 	story.Events = map[string]StoryEvent{"relic-found": {GrantItems: []string{"shard"}}}
@@ -1253,6 +1424,9 @@ func TestTakeItemIsExplicitAndRemainsCollectedAfterConsumptionAndReload(t *testi
 	pickedUp, err := engine.TakeItem(gameID, "relic", VerbosityNormal)
 	if err != nil || pickedUp.Status != ActionApplied || pickedUp.StateRevision != 2 {
 		t.Fatalf("TakeItem() = %#v, error = %v", pickedUp, err)
+	}
+	if pickedUp.Outcome != "You obtain relic from Stone pedestal." {
+		t.Fatalf("pickup outcome = %q", pickedUp.Outcome)
 	}
 	context, err = engine.GetGameContext(gameID)
 	if err != nil {
@@ -1450,6 +1624,70 @@ func TestLowVerbosityOmitsOptionalChangeDetails(t *testing.T) {
 	}
 	if result.Status != ActionApplied || len(result.Changes) != 0 || result.Outcome == "" {
 		t.Fatalf("low-verbosity Move() = %#v, want essential outcome without optional changes", result)
+	}
+	actions, err := engine.ListGameActions(gameID, HistoryQuery{All: true})
+	if err != nil || len(actions) != 1 || len(actions[0].Changes) != 1 || actions[0].Changes[0] != "location:garden" {
+		t.Fatalf("low-verbosity action history = %#v, error = %v; want recorded location", actions, err)
+	}
+	for _, legacy := range []bool{false, true} {
+		if legacy {
+			instance, err := engine.game(gameID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			instance.actions[0].Changes = nil
+		}
+		scenes, err := engine.ListActionScenes(gameID)
+		if err != nil || len(scenes) != 1 || scenes[0].Name != "Garden" {
+			t.Fatalf("ListActionScenes(legacy=%v) = %#v, error = %v; want Garden", legacy, scenes, err)
+		}
+	}
+}
+
+func TestStartGameRejectsMissingStoryPackageAssets(t *testing.T) {
+	story := testStory()
+	room := story.Locations["hall"]
+	room.AssetPaths = []string{"assets/room.png"}
+	story.Locations["hall"] = room
+	if _, err := NewEngine("1.4.0").StartGame(story); !errors.Is(err, ErrInvalidStory) || !strings.Contains(err.Error(), "image assets are missing") {
+		t.Fatalf("StartGame() error = %v, want missing package error", err)
+	}
+}
+
+func TestImportSaveRejectsIncompleteOrInvalidStoryPackage(t *testing.T) {
+	engine := NewEngine("1.4.0")
+	gameID := startTestGame(t, engine)
+	data, err := engine.ExportSave(gameID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name   string
+		modify func(*saveEnvelope)
+	}{
+		{"missing assets", func(envelope *saveEnvelope) {
+			room := envelope.Payload.Story.Locations["hall"]
+			room.AssetPaths = []string{"assets/room.png"}
+			envelope.Payload.Story.Locations["hall"] = room
+		}},
+		{"invalid archive", func(envelope *saveEnvelope) {
+			envelope.Payload.StoryPackage = []byte("not an archive")
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var envelope saveEnvelope
+			if err := json.Unmarshal(data, &envelope); err != nil {
+				t.Fatal(err)
+			}
+			test.modify(&envelope)
+			modified, err := marshalSave(envelope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := engine.ImportSave(modified); !errors.Is(err, ErrSaveCorrupt) {
+				t.Fatalf("ImportSave() error = %v, want corrupt save", err)
+			}
+		})
 	}
 }
 

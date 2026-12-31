@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"io/fs"
 	"sync"
 
@@ -42,18 +43,29 @@ type LiveScene struct {
 	Entities    []string `json:"entities,omitempty"`
 }
 
+func formatExit(exit game.Exit) string {
+	if exit.Name == "" {
+		return exit.Direction + ": unexplored"
+	}
+	return exit.Direction + ": " + exit.Name
+}
+
 const liveActionLimit = 12
 
 type DashboardData struct {
-	Connection      ConnectionStatus `json:"connection"`
-	StorylineCount  int              `json:"storylineCount"`
-	LatestOperation string           `json:"latestOperation"`
-	LatestOutcome   string           `json:"latestOutcome"`
-	SceneSequence   uint64           `json:"sceneSequence"`
-	View            string           `json:"view"`
-	Session         *SessionMetadata `json:"session,omitempty"`
-	Scene           *LiveScene       `json:"scene,omitempty"`
-	RecentActions   []LiveAction     `json:"recentActions,omitempty"`
+	Connection      ConnectionStatus          `json:"connection"`
+	StorylineCount  int                       `json:"storylineCount"`
+	LatestOperation string                    `json:"latestOperation"`
+	LatestOutcome   string                    `json:"latestOutcome"`
+	SceneSequence   uint64                    `json:"sceneSequence"`
+	View            string                    `json:"view"`
+	Session         *SessionMetadata          `json:"session,omitempty"`
+	Scene           *LiveScene                `json:"scene,omitempty"`
+	DiscoveredMap   []game.DiscoveredLocation `json:"discoveredMap,omitempty"`
+	Puzzles         []game.PuzzleView         `json:"puzzles,omitempty"`
+	AvailableExits  []game.Exit               `json:"availableExits,omitempty"`
+	Playtest        bool                      `json:"playtest,omitempty"`
+	RecentActions   []LiveAction              `json:"recentActions,omitempty"`
 }
 
 type ScenePresentation struct {
@@ -64,16 +76,29 @@ type ScenePresentation struct {
 }
 
 type WailsWindow struct {
-	engine       *game.Engine
-	controller   *Controller
-	connection   ConnectionActions
-	ctx          context.Context
-	replayMu     sync.Mutex
-	replayCancel context.CancelFunc
+	engine            *game.Engine
+	controller        *Controller
+	connection        ConnectionActions
+	playtest          bool
+	ctx               context.Context
+	reportMu          sync.Mutex
+	reportSession     uint64
+	nextReportSession uint64
+	diagnosticReport  string
+	replayMu          sync.Mutex
+	replayCancel      context.CancelFunc
+	replaySession     uint64
+	replayTimeline    *ReplayTimeline
+	replaySteps       []ReplayStep
+	replayFrames      map[int]string
 }
 
 func NewWailsWindow(engine *game.Engine, controller *Controller, connection ConnectionActions) *WailsWindow {
 	return &WailsWindow{engine: engine, controller: controller, connection: connection}
+}
+
+func (w *WailsWindow) EnablePlaytestControls() {
+	w.playtest = true
 }
 
 func (w *WailsWindow) Run() error {
@@ -106,6 +131,18 @@ func (w *WailsWindow) onStartup(ctx context.Context) {
 
 func (w *WailsWindow) onShutdown(context.Context) {
 	w.ctx = nil
+	w.reportMu.Lock()
+	w.reportSession = 0
+	w.diagnosticReport = ""
+	w.reportMu.Unlock()
+	w.replayMu.Lock()
+	if w.replayCancel != nil {
+		w.replayCancel()
+	}
+	w.replayTimeline = nil
+	w.replaySteps = nil
+	w.replayFrames = nil
+	w.replayMu.Unlock()
 }
 
 func (w *WailsWindow) GetDashboardState() DashboardData {
@@ -120,6 +157,7 @@ func (w *WailsWindow) GetDashboardState() DashboardData {
 		LatestOperation: state.LastOperation,
 		LatestOutcome:   state.LastOutcome,
 		View:            string(state.View),
+		Playtest:        w.playtest,
 	}
 	if state.View == ViewGame && state.GameID != "" {
 		data.SceneSequence = w.controller.SceneImageSequence(state.GameID)
@@ -144,12 +182,15 @@ func (w *WailsWindow) GetDashboardState() DashboardData {
 		}
 		scene := &LiveScene{Name: context.Location.Name, Description: context.Location.Description}
 		for _, exit := range context.Location.Exits {
-			scene.Exits = append(scene.Exits, exit.Direction+": "+exit.Name)
+			scene.Exits = append(scene.Exits, formatExit(exit))
 		}
 		for _, entity := range context.Location.Entities {
 			scene.Entities = append(scene.Entities, entity.Name)
 		}
 		data.Scene = scene
+		data.DiscoveredMap = context.DiscoveredMap
+		data.Puzzles = context.Location.Puzzles
+		data.AvailableExits = context.Location.Exits
 		if actionCount > 0 {
 			from := uint64(1)
 			if actionCount > liveActionLimit {
@@ -176,6 +217,34 @@ func (w *WailsWindow) GetDashboardState() DashboardData {
 		}
 	}
 	return data
+}
+
+func (w *WailsWindow) PlayAction(gameID, action, target, answer string) (game.ActionResult, error) {
+	if !w.playtest {
+		return game.ActionResult{}, errors.New("direct play controls are available only in an isolated playtest")
+	}
+	state := w.controller.Snapshot()
+	if state.View != ViewGame || state.GameID != gameID {
+		return game.ActionResult{}, errors.New("the selected game has changed; refresh and try again")
+	}
+	var result game.ActionResult
+	var err error
+	switch action {
+	case "move":
+		result, err = w.engine.Move(gameID, target, game.VerbosityNormal)
+	case "answer":
+		result, err = w.engine.AnswerPuzzle(gameID, target, answer, game.VerbosityNormal)
+	case "hint":
+		result, err = w.engine.RequestPuzzleHint(gameID, target, game.VerbosityNormal)
+	default:
+		return game.ActionResult{}, errors.New("unsupported play action")
+	}
+	if result.ActionNumber > 0 {
+		w.controller.RecordAction(gameID, result.ActionNumber)
+		w.controller.SetLastOutcome(result.Outcome)
+		w.controller.SetLastOperation(fmt.Sprintf("Action %d %s", result.ActionNumber, result.Status))
+	}
+	return result, err
 }
 
 func (w *WailsWindow) GetScenePresentation() *ScenePresentation {
@@ -223,6 +292,16 @@ func (w *WailsWindow) RotatePairingToken() error {
 	return nil
 }
 
+func (w *WailsWindow) RevokePairingToken() error {
+	if w.connection.RevokeToken == nil {
+		return errors.New("pairing-token revocation is unavailable")
+	}
+	if err := w.connection.RevokeToken(); err != nil {
+		return errors.New("could not revoke the pairing token; check the OS credential store")
+	}
+	return nil
+}
+
 func (w *WailsWindow) SetMCPPort(port int) error {
 	if w.connection.SetPort == nil {
 		return errors.New("MCP port controls are unavailable")
@@ -239,6 +318,26 @@ func (w *WailsWindow) SetLANAccess(enabled bool) error {
 	}
 	if err := w.connection.SetLANAccess(enabled); err != nil {
 		return errors.New("could not change LAN access; local connections remain available")
+	}
+	return nil
+}
+
+func (w *WailsWindow) DecideMCPAccess(id uint64, approve bool) error {
+	if w.connection.Decide == nil {
+		return errors.New("connection approval is unavailable")
+	}
+	if err := w.connection.Decide(id, approve); err != nil {
+		return errors.New("connection approval is no longer available")
+	}
+	return nil
+}
+
+func (w *WailsWindow) ReleaseMCPAccess() error {
+	if w.connection.Release == nil {
+		return errors.New("connection release is unavailable")
+	}
+	if err := w.connection.Release(); err != nil {
+		return errors.New("could not release connection access")
 	}
 	return nil
 }

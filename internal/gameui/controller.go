@@ -26,21 +26,42 @@ type SceneImage struct {
 	Sequence      uint64
 }
 
+type ConnectionErrorCategory string
+
+const (
+	ConnectionErrorCredentialStore ConnectionErrorCategory = "credential store unavailable"
+	ConnectionErrorListenerStart   ConnectionErrorCategory = "listener could not start"
+	ConnectionErrorListenerStopped ConnectionErrorCategory = "listener stopped"
+)
+
 type ConnectionStatus struct {
-	Port       int      `json:"port"`
-	Listening  bool     `json:"listening"`
-	LANEnabled bool     `json:"lanEnabled"`
-	LocalURL   string   `json:"localURL"`
-	LANURLs    []string `json:"lanURLs"`
-	Message    string   `json:"message"`
+	Port          int                     `json:"port"`
+	Listening     bool                    `json:"listening"`
+	LANEnabled    bool                    `json:"lanEnabled"`
+	LocalURL      string                  `json:"localURL"`
+	LANURLs       []string                `json:"lanURLs"`
+	Message       string                  `json:"message"`
+	ErrorCategory ConnectionErrorCategory `json:"errorCategory,omitempty"`
+	SelectedPeer  string                  `json:"selectedPeer,omitempty"`
+	Approval      *ConnectionApproval     `json:"approval,omitempty"`
+	BridgeError   string                  `json:"bridgeError,omitempty"`
+}
+
+type ConnectionApproval struct {
+	ID      uint64 `json:"id"`
+	Current string `json:"current,omitempty"`
+	Address string `json:"address"`
 }
 
 type ConnectionActions struct {
 	Status       func() ConnectionStatus
 	CopySetup    func(useLAN bool) (string, error)
 	RotateToken  func() error
+	RevokeToken  func() error
 	SetLANAccess func(enabled bool) error
 	SetPort      func(port int) error
+	Decide       func(id uint64, approve bool) error
+	Release      func() error
 }
 
 type Controller struct {

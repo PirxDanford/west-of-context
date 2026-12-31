@@ -14,13 +14,25 @@
       <p class="eyebrow">LOCAL GAME SYSTEM</p>
       <h1>West of Context</h1>
     </div>
-    <button id="statusBadge" class="status-badge" type="button" aria-controls="connectionSection" aria-expanded="true" title="Show or hide MCP setup">
-      <span class="status-dot" aria-hidden="true"></span>
-      <span id="statusText" role="status" aria-live="polite">Checking MCP listener</span>
-    </button>
+    <div class="topbar-actions">
+      <button id="statusBadge" class="status-badge" type="button" aria-controls="connectionSection" aria-expanded="true" title="Show or hide MCP setup">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="statusText" role="status" aria-live="polite">Checking MCP listener</span>
+      </button>
+      <button id="reportIssue" class="secondary-button" type="button">Report issue</button>
+    </div>
   </header>
 
   <main id="main">
+    <section id="connectionApproval" class="connection-section" aria-labelledby="approvalHeading" hidden>
+      <h2 id="approvalHeading">Approve MCP connection</h2>
+      <p id="approvalDetails" role="status" aria-live="polite"></p>
+      <div class="report-actions">
+        <button id="denyConnection" class="secondary-button" type="button">Deny</button>
+        <button id="approveConnection" class="primary-button" type="button">Approve</button>
+      </div>
+      <p id="approvalMessage" class="action-message" role="status" aria-live="polite"></p>
+    </section>
     <section id="connectionSection" class="connection-section" aria-labelledby="connectionHeading">
       <div class="section-heading">
         <div>
@@ -53,10 +65,15 @@
           <span class="field-label">Local network</span>
           <p id="lanDetails" class="secondary-text">Checking local network access.</p>
         </div>
+        <button id="toggleLan" class="secondary-button" type="button" disabled>Enable LAN</button>
         <button id="copyLan" class="secondary-button" type="button" disabled>Copy LAN setup</button>
       </div>
 
-      <p class="security-note">Connections require the pairing token, but LAN traffic uses unencrypted HTTP. Use only on a trusted network; never expose this port publicly.</p>
+      <p class="security-note">LAN traffic uses unencrypted HTTP: others on the network may see the pairing token and game data, even before approval. Use only on a trusted network; never expose this port publicly.</p>
+      <p id="selectedPeer" class="secondary-text">No address selected.</p>
+      <p id="bridgeError" class="action-message error-message" role="status" aria-live="polite"></p>
+      <p class="secondary-text">Clients sharing an address cannot be distinguished. A change of address requires approval.</p>
+      <button id="releaseConnection" class="secondary-button" type="button" disabled>Release selected address</button>
       <p id="actionMessage" class="action-message" role="status" aria-live="polite"></p>
     </section>
 
@@ -68,7 +85,10 @@
         </div>
         <span id="actionCount" class="count-badge">0 actions</span>
       </div>
+      <div id="playView"></div>
+      <template id="playViewTemplate">
       <div class="live-stage" aria-label="Live game view">
+        <div class="live-content">
         <div class="live-main">
           <div id="sceneMedia" class="scene-media" hidden>
             <img id="sceneImage" alt="Player-supplied image for the current game state">
@@ -79,6 +99,11 @@
             <p id="liveSceneEntities" class="secondary-text"></p>
             <p id="liveSceneExits" class="secondary-text"></p>
           </div>
+          <details id="discoveredMap" hidden>
+            <summary>Discovered map</summary>
+            <ul id="discoveredMapLocations"></ul>
+          </details>
+          <div id="playControls"></div>
         </div>
         <div class="action-result" aria-live="polite">
           <span class="field-label">Latest action result</span>
@@ -88,7 +113,10 @@
           <span class="field-label">Recent actions</span>
           <ol id="liveActions" class="live-actions" reversed></ol>
         </div>
+        </div>
+        <div class="overlay-space" aria-label="Blank space reserved for creator overlays"></div>
       </div>
+      </template>
       <details class="session-details">
         <summary>Game metadata</summary>
         <dl class="metadata-grid">
@@ -99,12 +127,12 @@
           <div><dt>Last played</dt><dd id="lastPlayedAt">-</dd></div>
         </dl>
       </details>
-      <button id="exportReplay" class="secondary-button" type="button">Export session video</button>
     </section>
 
     <section class="library-section" aria-label="Local library status">
       <span id="storyCount">0 stories installed</span>
       <span id="lastOperation">Ready</span>
+      <button id="exportReplay" class="secondary-button" type="button">Export session video</button>
     </section>
 
     <section id="pairingSection" class="pairing-section" aria-labelledby="pairingHeading">
@@ -113,8 +141,23 @@
         <p>Rotating the token disconnects existing MCP clients until their setup is updated.</p>
       </div>
       <button id="rotateToken" class="secondary-button" type="button">Rotate token</button>
+      <button id="revokeToken" class="secondary-button" type="button">Revoke token</button>
     </section>
   </main>
+  <dialog id="reportDialog" class="report-dialog" aria-labelledby="reportHeading" aria-describedby="reportWarning">
+    <div class="replay-dialog-header">
+      <h2 id="reportHeading">Review diagnostic report</h2>
+      <button id="closeReport" class="icon-button" type="button" aria-label="Close diagnostic report">×</button>
+    </div>
+    <p id="reportWarning">Review the report before sharing. GitHub issues are public and linked to your GitHub account. Do not include private information.</p>
+    <p class="secondary-text">Copying uses your system clipboard; other apps or clipboard history may retain it. You decide whether to paste and submit the report on GitHub.</p>
+    <pre id="reportText" class="report-text" tabindex="0" aria-label="Diagnostic report"></pre>
+    <p id="reportMessage" class="action-message" role="status" aria-live="polite"></p>
+    <div class="report-actions">
+      <button id="copyReport" class="secondary-button" type="button" disabled>Copy report</button>
+      <button id="openIssue" class="primary-button" type="button" disabled>Open GitHub issue</button>
+    </div>
+  </dialog>
   <dialog id="replayDialog" class="replay-dialog" aria-labelledby="replayHeading">
     <div class="replay-dialog-header">
       <div>
@@ -123,15 +166,24 @@
       </div>
       <button id="closeReplay" class="icon-button" type="button" aria-label="Close replay export">×</button>
     </div>
+    <label for="replayGame">Saved game</label>
+    <select id="replayGame"></select>
+    <p class="replay-warning">Check images and audio before sharing. Client-provided media may contain private information or spoilers. External narration is not saved.</p>
     <div class="replay-preview">
       <img id="replayFrame" alt="Preview of the selected replay action">
+      <p id="replayScene"></p>
       <p id="replayOutcome" aria-live="polite"></p>
+      <details id="replayDetails">
+        <summary>Review visible details and recent actions</summary>
+        <p id="replaySceneDetails"></p>
+        <ol id="replayActions" reversed></ol>
+      </details>
+      <div id="replayAudio"></div>
       <div class="replay-navigation">
         <button id="previousReplayStep" class="secondary-button" type="button" disabled>Previous</button>
         <span id="replayStepCount">Loading replay</span>
         <button id="nextReplayStep" class="secondary-button" type="button">Next</button>
-                <button id="lastReplayStep" class="secondary-button" type="button" disabled>Skip to last scene</button>
-              </div>
+      </div>
     </div>
     <div class="replay-settings">
       <label for="replayPacing">Pacing</label>

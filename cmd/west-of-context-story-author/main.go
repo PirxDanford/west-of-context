@@ -1,6 +1,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"os"
 
@@ -9,15 +10,20 @@ import (
 	"github.com/PirxDanford/west-of-context/internal/storylib"
 )
 
-const gameVersion = game.CurrentGameVersion
-
 func main() {
+	showVersion := flag.Bool("version", false, "print the product version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println(game.CurrentGameVersion)
+		return
+	}
+
 	root, err := storylib.DefaultRoot()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	library, err := storylib.New(root, gameVersion)
+	library, err := storylib.New(root, game.CurrentGameVersion)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

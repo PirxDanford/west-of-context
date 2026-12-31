@@ -2,11 +2,11 @@
  "manifest": {
   "format_version": "1.0.0",
   "story_id": "5b0e7a3c-1d44-4c1e-9a53-7f2c8e6d4b10",
-  "story_version": "1.0.0",
+  "story_version": "1.1.1",
   "title": "Decay Orbit",
   "language": "en",
-  "story_format_version": "1.1.0",
-  "minimum_game_version": "1.1.0",
+  "story_format_version": "1.2.0",
+  "minimum_game_version": "1.0.0-rc.1",
   "author": "West of Context",
   "source": "Built-in storyline",
   "attribution": "Original scenario for West of Context",
@@ -14,7 +14,7 @@
  },
  "story": {
   "id": "5b0e7a3c-1d44-4c1e-9a53-7f2c8e6d4b10",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "title": "Decay Orbit",
   "start_location": "m_hab",
   "inventory": [
@@ -433,6 +433,19 @@
     "exits": {
      "ventral": "m_lab"
     },
+    "puzzles": [
+     {
+      "id": "phasing_review",
+      "prompt": "The navigation console offers a practice question: Kestrel is ahead on nearly the same orbit. Which phasing orbit can help Pelican catch up?",
+      "choices": ["A lower orbit", "A higher orbit"],
+      "accepted_answers": ["A lower orbit"],
+      "success_outcome": "The console confirms that the lower phasing orbit has a shorter period. This practice question does not calculate the actual burn.",
+      "failure_outcome": "The console explains that a higher orbit has a longer period. You can review phasing and try again.",
+      "hint": "Ask the navigation console about phasing or the orbital paradox.",
+      "hint_trigger": "request",
+      "journal_fact": "A lower phasing orbit has a shorter period and can help Pelican catch Kestrel. The actual burn still needs a current orbit state and a stable CO2 system."
+     }
+    ],
     "entities": [
      {
       "id": "priya",
@@ -1437,7 +1450,7 @@
       "id": "deorbit_timer",
       "name": "Deorbit burn timer",
       "visible": true,
-      "description": "A timer showing the deorbit window: 22 minutes. The undocking switch is a toggle under a red guard. You could ask about: retro, shield, blackout.",
+      "description": "A timer showing the deorbit window: 22 minutes. The undocking switch is a toggle under a red guard. The Argo flight manual covers the undocking and deorbit sequence. You could ask about: retro, shield, blackout.",
       "dialogue": [
        {
         "topic": "retro",
@@ -1454,15 +1467,15 @@
       ],
       "item_uses": [
        {
-        "item": "burn_card",
-        "outcome": "You throw the undock switch, the clamps release with a bang, and the Argo drifts free of Kestrel. You hold the attitude and push the retro burn. The capsule settles into a steeper descent.",
+        "item": "argo_manual",
+        "outcome": "Following the Argo flight manual, you throw the undock switch, the clamps release with a bang, and the Argo drifts free of Kestrel. You hold the attitude and push the retro burn. The capsule settles into a steeper descent.",
         "journal_fact": "Argo-3 has undocked and executed the deorbit burn.",
         "quest_flag": "deorbit_burn",
         "required_quest_flags": [
          "argo_hatch_open"
         ],
         "check": {
-         "rule_id": "k_cabin.deorbit_timer.burn_card",
+         "rule_id": "k_cabin.deorbit_timer.argo_manual",
          "dice_sides": [
           20
          ],

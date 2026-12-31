@@ -2,6 +2,7 @@ package game
 
 import (
 	"crypto/rand"
+	_ "embed"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -27,7 +28,11 @@ var (
 const MaxAuthorGuidanceBytes = 2 << 10
 const MaxSpatialRelationBytes = 128
 const MaxScenePerspectiveDescriptionBytes = 2 << 10
-const CurrentGameVersion = "1.1.0"
+
+//go:embed VERSION
+var productVersion string
+
+var CurrentGameVersion = strings.TrimSpace(productVersion)
 
 type ActionStatus string
 
@@ -73,6 +78,7 @@ type Storyline struct {
 	DefaultPresentationProfileID      string                          `json:"default_presentation_profile_id,omitempty"`
 	AllowPresentationProfileSelection bool                            `json:"allow_presentation_profile_selection,omitempty"`
 	PresentationProfileTransitions    []PresentationProfileTransition `json:"presentation_profile_transitions,omitempty"`
+	PackageData                       []byte                          `json:"-"`
 }
 
 type PresentationProfile struct {
@@ -110,6 +116,7 @@ type Location struct {
 	Entities              []Entity            `json:"entities,omitempty"`
 	SpatialRelations      []SpatialRelation   `json:"spatial_relations,omitempty"`
 	AvailablePerspectives []ScenePerspective  `json:"available_perspectives,omitempty"`
+	Puzzles               []Puzzle            `json:"puzzles,omitempty"`
 }
 
 type SpatialRelation struct {
@@ -181,6 +188,7 @@ type GameContext struct {
 	AvailablePresentationProfiles []PresentationProfile `json:"available_presentation_profiles,omitempty"`
 	CanSelectPresentationProfile  bool                  `json:"can_select_presentation_profile,omitempty"`
 	Location                      LocationContext       `json:"location"`
+	DiscoveredMap                 []DiscoveredLocation  `json:"discovered_map"`
 	Inventory                     []string              `json:"inventory"`
 	Character                     CharacterSheet        `json:"character"`
 	Journal                       []string              `json:"journal"`
@@ -194,6 +202,7 @@ type LocationContext struct {
 	Entities              []EntityContext    `json:"entities"`
 	SpatialRelations      []SpatialRelation  `json:"spatial_relations,omitempty"`
 	AvailablePerspectives []ScenePerspective `json:"available_perspectives,omitempty"`
+	Puzzles               []PuzzleView       `json:"puzzles,omitempty"`
 }
 
 type EntityContext struct {
@@ -205,8 +214,14 @@ type EntityContext struct {
 
 type Exit struct {
 	Direction string `json:"direction"`
-	Location  string `json:"location"`
-	Name      string `json:"name"`
+	Location  string `json:"location,omitempty"`
+	Name      string `json:"name,omitempty"`
+}
+
+type DiscoveredLocation struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Exits []Exit `json:"exits"`
 }
 
 type ActionResult struct {
@@ -290,6 +305,8 @@ type gameInstance struct {
 	inventory                    []string
 	collectedPickups             map[pickupKey]bool
 	firedStoryEvents             map[string]bool
+	puzzleProgress               map[puzzleKey]PuzzleProgress
+	visited                      map[string]bool
 	character                    CharacterSheet
 	journal                      []string
 	questFlags                   map[string]bool
@@ -325,6 +342,9 @@ func (e *Engine) StartGameWithPresentationProfile(source Storyline, selectedProf
 	if err := ValidateStory(source); err != nil {
 		return GameSummary{}, err
 	}
+	if err := validateStoryPackage(source); err != nil {
+		return GameSummary{}, fmt.Errorf("%w: %v", ErrInvalidStory, err)
+	}
 	profileID, err := choosePresentationProfile(source, selectedProfileID)
 	if err != nil {
 		return GameSummary{}, err
@@ -352,6 +372,8 @@ func (e *Engine) StartGameWithPresentationProfile(source Storyline, selectedProf
 		random:                       random,
 		collectedPickups:             make(map[pickupKey]bool),
 		firedStoryEvents:             make(map[string]bool),
+		puzzleProgress:               make(map[puzzleKey]PuzzleProgress),
+		visited:                      map[string]bool{story.StartLocation: true},
 		initialPresentationProfileID: profileID,
 		presentationProfileID:        profileID,
 		createdAt:                    time.Now().UTC().Truncate(time.Second),
@@ -431,28 +453,11 @@ func (e *Engine) GetGameContext(gameID string) (GameContext, error) {
 		context.PresentationProfile = &profile
 	}
 
-	for direction, targetID := range location.Exits {
-		target := instance.story.Locations[targetID]
-		context.Location.Exits = append(context.Location.Exits, Exit{
-			Direction: direction,
-			Location:  targetID,
-			Name:      target.Name,
-		})
-	}
-	sort.Slice(context.Location.Exits, func(i, j int) bool {
-		return context.Location.Exits[i].Direction < context.Location.Exits[j].Direction
-	})
-
-	for _, entity := range location.Entities {
-		if entity.Visible {
-			context.Location.Entities = append(context.Location.Entities, EntityContext{
-				ID:          entity.ID,
-				Name:        entity.Name,
-				Description: entity.Description,
-				CanPickUp:   entity.PickupItem != "" && !instance.collectedPickups[pickupKey{LocationID: location.ID, EntityID: entity.ID}],
-			})
-		}
-	}
+	visible := playerVisibleLocation(instance.story, location, instance.collectedPickups, instance.visited)
+	context.Location.Exits = visible.Exits
+	context.Location.Entities = visible.Entities
+	context.DiscoveredMap = discoveredMap(instance.story, instance.visited)
+	context.Location.Puzzles = visiblePuzzles(location, instance.puzzleProgress)
 	return context, nil
 }
 
@@ -535,6 +540,12 @@ func (e *Engine) Move(gameID, direction string, verbosity Verbosity) (ActionResu
 				outcome:             "You remain in " + location.Name + ".",
 			}
 		}
+		if exitClosed(instance, instance.locationID, direction) {
+			return actionOutcome{
+				status: ActionRejected, reasonCode: "exit_closed", reason: "The exit is permanently closed.",
+				suggestedCorrection: "Choose another available route.", outcome: "The way is closed.",
+			}
+		}
 		if !hasRequiredQuestFlags(instance.questFlags, location.ExitRequirements[direction]) {
 			return actionOutcome{
 				status:              ActionRejected,
@@ -545,6 +556,7 @@ func (e *Engine) Move(gameID, direction string, verbosity Verbosity) (ActionResu
 			}
 		}
 		instance.locationID = targetID
+		instance.visited[targetID] = true
 		instance.stateRevision++
 		target := instance.story.Locations[targetID]
 		var eventIDs []string
@@ -617,7 +629,7 @@ func (e *Engine) TakeItem(gameID, targetID string, verbosity Verbosity) (ActionR
 		}
 		return actionOutcome{
 			status:   ActionApplied,
-			outcome:  "You pick up " + entity.Name + ".",
+			outcome:  "You obtain " + entity.PickupItem + " from " + entity.Name + ".",
 			changes:  []string{"inventory:+" + entity.PickupItem},
 			eventIDs: eventIDs,
 		}
@@ -745,6 +757,39 @@ type ActionScene struct {
 	ActionNumber uint64
 	Name         string
 	Description  string
+	Exits        []Exit
+	Entities     []EntityContext
+}
+
+func playerVisibleLocation(story Storyline, location Location, collected map[pickupKey]bool, visited map[string]bool) ActionScene {
+	scene := ActionScene{Name: location.Name, Description: location.Description}
+	for direction, targetID := range location.Exits {
+		exit := Exit{Direction: direction}
+		if visited[targetID] {
+			exit.Location, exit.Name = targetID, story.Locations[targetID].Name
+		}
+		scene.Exits = append(scene.Exits, exit)
+	}
+	sort.Slice(scene.Exits, func(i, j int) bool { return scene.Exits[i].Direction < scene.Exits[j].Direction })
+	for _, entity := range location.Entities {
+		if entity.Visible {
+			scene.Entities = append(scene.Entities, EntityContext{
+				ID: entity.ID, Name: entity.Name, Description: entity.Description,
+				CanPickUp: collected != nil && entity.PickupItem != "" && !collected[pickupKey{LocationID: location.ID, EntityID: entity.ID}],
+			})
+		}
+	}
+	return scene
+}
+
+// InitialScene returns the player-visible starting location for presentation replay.
+func (e *Engine) InitialScene(gameID string) (ActionScene, error) {
+	instance, err := e.game(gameID)
+	if err != nil {
+		return ActionScene{}, err
+	}
+	location := instance.story.Locations[instance.story.StartLocation]
+	return playerVisibleLocation(instance.story, location, nil, map[string]bool{location.ID: true}), nil
 }
 
 // ListActionScenes reconstructs the player-visible location after every recorded action.
@@ -758,19 +803,15 @@ func (e *Engine) ListActionScenes(gameID string) ([]ActionScene, error) {
 	instance.actionMu.Unlock()
 
 	locationID := instance.story.StartLocation
+	visited := map[string]bool{locationID: true}
 	scenes := make([]ActionScene, 0, len(actions))
 	for _, action := range actions {
-		if action.Status == ActionApplied {
-			for _, change := range action.Changes {
-				if id, ok := strings.CutPrefix(change, "location:"); ok {
-					if _, exists := instance.story.Locations[id]; exists {
-						locationID = id
-					}
-				}
-			}
-		}
+		locationID = locationAfterAction(instance.story, locationID, action)
+		visited[locationID] = true
 		location := instance.story.Locations[locationID]
-		scenes = append(scenes, ActionScene{ActionNumber: action.ActionNumber, Name: location.Name, Description: location.Description})
+		scene := playerVisibleLocation(instance.story, location, nil, visited)
+		scene.ActionNumber = action.ActionNumber
+		scenes = append(scenes, scene)
 	}
 	return scenes, nil
 }
@@ -848,9 +889,6 @@ func (e *Engine) runAction(gameID, command string, verbosity Verbosity, changesS
 	if len(resolved.randomEvents) > 0 {
 		instance.randomEvents = append(instance.randomEvents, cloneRandomEvents(resolved.randomEvents)...)
 	}
-	if verbosity == VerbosityLow {
-		resolved.changes = nil
-	}
 	result := ActionResult{
 		GameID:                     instance.id,
 		GameVersion:                instance.gameVersion,
@@ -869,6 +907,9 @@ func (e *Engine) runAction(gameID, command string, verbosity Verbosity, changesS
 		Verbosity:                  verbosity,
 	}
 	instance.actions = append(instance.actions, actionFromResult(result))
+	if verbosity == VerbosityLow {
+		result.Changes = nil
+	}
 	instance.mu.Unlock()
 	instance.actionMu.Unlock()
 	if err := e.persistGame(gameID); err != nil {
@@ -1192,6 +1233,7 @@ func ValidateStory(story Storyline) error {
 			}
 		}
 	}
+	validatePuzzles(story, addIssue)
 	validatePresentationProfiles(story, addIssue)
 	if len(issues) > 0 {
 		return &StoryValidationError{Issues: issues}
@@ -1266,6 +1308,9 @@ func validatePresentationProfiles(story Storyline, addIssue func(string, string,
 			for useIndex, itemUse := range entity.ItemUses {
 				addEventID(fmt.Sprintf("story.locations[%q].entities[%d].item_uses[%d].event_id", locationID, entityIndex, useIndex), itemUse.EventID)
 			}
+		}
+		for puzzleIndex, puzzle := range location.Puzzles {
+			addEventID(fmt.Sprintf("story.locations[%q].puzzles[%d].event_id", locationID, puzzleIndex), puzzle.EventID)
 		}
 	}
 	storyEventIDs := make([]string, 0, len(story.Events))
@@ -1342,6 +1387,7 @@ func clonePresentationProfiles(profiles []PresentationProfile) []PresentationPro
 
 func cloneStory(source Storyline) Storyline {
 	copy := source
+	copy.PackageData = append([]byte(nil), source.PackageData...)
 	copy.Inventory = append([]string(nil), source.Inventory...)
 	copy.Journal = append([]string(nil), source.Journal...)
 	copy.QuestFlags = cloneBoolMap(source.QuestFlags)
@@ -1365,6 +1411,7 @@ func cloneStory(source Storyline) Storyline {
 		location.AssetPaths = append([]string(nil), sourceLocation.AssetPaths...)
 		location.SpatialRelations = append([]SpatialRelation(nil), sourceLocation.SpatialRelations...)
 		location.AvailablePerspectives = append([]ScenePerspective(nil), sourceLocation.AvailablePerspectives...)
+		location.Puzzles = clonePuzzles(sourceLocation.Puzzles)
 		location.Entities = append([]Entity(nil), sourceLocation.Entities...)
 		for index := range location.Entities {
 			location.Entities[index].Dialogue = append([]DialogueLine(nil), sourceLocation.Entities[index].Dialogue...)

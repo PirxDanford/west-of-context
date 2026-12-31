@@ -1,18 +1,18 @@
 # RFC 0014: Game-in-Game Narratives and Puzzle Resolution
 
-Status: Draft  
+Status: Implemented
 Author: Project contributors  
 Date: 2026-10-31
 
 ## Summary
 
-Explore how West of Context should represent games, puzzles, maps, inventory, and narrator roles that exist inside a story. The central design question is how an AI narrator can help a player explore an interconnected world and solve an open-ended puzzle while keeping discoveries, consequential game state, and spoilers understandable and testable.
+Define the agreed direction for games, puzzles, discovered maps, and narrator roles inside a story. The game remains authoritative: the narrator can help the player, but it cannot decide puzzle results or change game state by itself.
 
-This RFC does not add a puzzle mechanic or change the current story schema. It defines the questions that must be resolved before such mechanics are proposed. Until then, authors should build stories from the existing supported mechanics and keep unsupported effects in narrative prose only.
+Implementation: [puzzle.go](../../internal/game/puzzle.go) defines the validated puzzle model and engine actions; [discovery.go](../../internal/game/discovery.go) reconstructs the discovered map from saved action history. The authoring app edits puzzles and warns about path-closure penalties. The game app and MCP expose player-safe views and actions.
 
 ## Motivation
 
-Story authors may want a story to contain a game, a riddle, or a machine that appears to speak as the player's AI narrator. They may also want a complex, interconnected world where the player or narrator builds a map by discovering places and finds useful items. A story-authoring exercise surfaced concrete boundaries: the current package model can describe the complete place-and-exit graph, fixed dialogue, a starting inventory, item uses, checks, quest flags, and gated exits, but play exposes only the current place and its exits. The engine does not track a separate discovered map, add items to inventory during play, evaluate arbitrary puzzle answers, or apply arbitrary state-changing choices.
+Story authors may want a story to contain a game, a riddle, or a machine that appears to speak as the player's AI narrator. They may also want a complex, interconnected world where the player or narrator builds a map by discovering places and finds useful items. The current model describes the complete place-and-exit graph, fixed dialogue, item pickup and rewards, item uses, checks, quest flags, and gated exits. During play the engine exposes the current place and its exits, but does not store a separate discovered map or evaluate authored puzzle answers.
 
 These distinctions matter because the narrator is an external AI client and the engine is authoritative. If the narrator claims that an answer opened a door, the engine must either record an allowed state change or reject the action. Likewise, an authoring tool may know the entire map, but a player-facing narrator should not reveal undiscovered places merely because they exist in the package. Story prose alone cannot safely or reliably make the engine accept a new outcome or maintain exploration state.
 
@@ -21,14 +21,14 @@ These distinctions matter because the narrator is an external AI client and the 
 Authors need a clear way to tell apart:
 
 - **Narrative puzzle:** a challenge described and discussed in prose. The engine does not evaluate a free-text answer or change game state because the narrator says it is solved.
-- **Mechanically resolved puzzle:** a challenge whose successful action and effects are represented by supported engine records, such as using an inventory item on a visible entity to set a declared quest flag.
-- **Game within a game:** a fictional game or puzzle that is part of the story. This does not automatically create a second engine instance or a separate set of authoritative game state.
+- **Mechanically resolved puzzle:** a challenge whose answers, result, and effects are checked by the engine.
+- **Game within a game:** a fictional game or puzzle that is part of the story and uses the same authoritative game state. It does not create a second engine instance or nested game state.
 - **Authored map:** the complete graph of locations and exits defined in the story package.
-- **Discovered map:** the subset of places and connections the player has learned during play. The current engine does not store or expose this as a separate map.
+- **Discovered map:** the subset of places and connections the player has learned during play.
 
 The story may portray an in-world machine as the player's game master or narrator. The engine cannot identify which external AI is narrating, inspect its identity, merge minds with it, or change the AI tool itself. Such events can be presented as story outcomes, but they are not external system effects.
 
-The story may define a large graph with loops and gated exits. During play, the narrator can only build a discovered map from places and exits it has actually observed; the current engine does not guarantee that the narrator retains or presents that map.
+The story may define a large graph with loops and gated exits. The discovered map belongs to the game, survives saving and loading through action history, and contains only information exposed during play.
 
 ## Current constraints
 
@@ -43,27 +43,26 @@ The current story schema and engine support:
 
 The current model does not provide:
 
-- Free-text answer validation for riddles or custom puzzle inputs.
+- General event-driven exit closure beyond puzzle failure penalties.
 - Arbitrary conditional dialogue or arbitrary choice effects.
 - Story-supplied scripts, expressions, or executable code.
 - A player appearance field or a way for story content to transform the external narrator.
 - A way for the engine to discover which AI tool is acting as narrator.
 
-These are constraints of the current implementation, not decisions that this RFC settles for future versions.
+The current scene exposes exit directions, including locked exits, but hides an unvisited destination's ID and name.
 
 ## Scope
 
 - Define how player-authored puzzles relate to the engine's authoritative action and state model.
-- Explore how an AI narrator can facilitate open-ended player input without silently creating unsupported state changes.
+- Define how an AI narrator can relay player input without deciding an answer or silently creating state changes.
 - Define what a “game within a game” means for story content, game state, and playtesting.
-- Define how a player or narrator builds and retains a discovered map without exposing undiscovered parts of the authored graph.
-- Consider puzzle progress, hints, failed attempts, branching outcomes, and replay/audit behavior.
+- Define an engine-owned discovered map without exposing unobserved parts of the authored graph.
+- Define the product direction for puzzle progress, hints, failed attempts, and branching outcomes.
 - Clarify which transformations and narrator interactions are narrative-only and which would require new engine state.
 - Establish authoring and validation guidance so AI tools do not invent unsupported mechanics.
 
 ## Non-goals
 
-- Selecting or implementing a puzzle-answer evaluation mechanism in this RFC.
 - Introducing executable scripts or allowing story packages to call external services.
 - Replacing the current engine-authority boundary with free-form AI-controlled state.
 - Requiring an AI provider or making the game identify, inspect, or control the narrator.
@@ -78,19 +77,31 @@ These are constraints of the current implementation, not decisions that this RFC
 5. **Make outcomes testable.** Puzzle success, failure, retries, and state effects need deterministic validation and useful playtest coverage.
 6. **Keep unsupported features explicit.** Authoring guidance should describe what is possible today and avoid implying that free-form prose can grant game mechanics.
 
-## Questions to resolve
+## Agreed product direction
 
-1. What kinds of puzzle answers should the game support: structured choices, exact accepted answers, authored state transitions, or another bounded form?
-2. If an AI narrator interprets a free-text answer, what engine-checked evidence or action is required before state changes?
-3. Which additional state effects, if any, are needed for meaningful puzzles and in-world games?
-4. How should the system handle wrong answers, retries, hints, ambiguity, and attempts to bypass a puzzle through narration?
-5. Does “game within a game” mean only a narrative framing, or should a story be able to run a distinct nested game state?
-6. Who owns the discovered map: the player, the external AI narrator, the game engine, or a combination?
-7. Should discovered locations persist in game state, be reconstructed from action history, or remain notes maintained by the player or narrator?
-8. How can the narrator use observed exits to draw or explain a map without revealing unobserved places or hidden connections?
-9. Should character appearance or identity changes be supported as explicit state, or remain narrative descriptions?
-10. How should authors and AI agents declare that a puzzle is narrative-only versus mechanically enforced?
-11. What user-facing test tools would let an author verify both the intended story beat and the authoritative engine outcome?
+- **Answers:** Authors can provide choices or accepted written answers, including alternative correct answers. The engine checks answers deterministically, ignoring capitalization and whitespace at the beginning and end. The narrator can relay and explain an answer, but cannot declare it correct or trigger a consequence by narration alone.
+- **Consequences:** Reuse existing engine effects such as quest flags, journal facts, and item rewards where possible. Do not introduce general-purpose scripts. A permanently closed path is an allowed author-configurable penalty, but closing an already-open exit requires new engine support.
+- **Attempts and hints:** Attempts are unlimited and have no penalty by default. Authors can set attempt limits and penalties, including when and how a path closes. Hints are available only when the author enables them; the author chooses how they are delivered, including by player request or an automatic trigger. Puzzle outcomes and effects must be engine-authoritative and testable.
+- **Lockout warnings:** The authoring tool warns when it can detect that a configured penalty could make the story unwinnable, but allows the author to keep it. Detection is not guaranteed to find every possible lockout.
+- **Games within stories:** A fictional game uses the same game state as the enclosing story; it is not a separate nested game.
+- **Discovered map:** The engine owns and saves the map of places and exits exposed to the player. The player and narrator can access it without receiving unobserved locations or connections from the authored graph. An observed exit can be shown before it is traversed, but the name and ID of its destination are hidden in all player- and narrator-facing game views until that destination has been visited.
+- **Puzzle spoilers:** Game views can show the puzzle and its choices, but must not identify correct answers before an attempt. An attempt can report its own result without revealing other correct answers. Hints are shown only when their author-configured trigger reveals them; an automatic trigger is an intentional reveal. The game cannot guarantee secrecy if an external AI can read the story package directly, or if author-written visible text itself gives away an answer or destination.
+- **Transformations:** Appearance and identity changes remain narrative descriptions for now. An in-world character cannot identify or transform the actual external AI tool.
+- **Authoring and testing:** Clearly distinguish narrative-only puzzles from engine-checked ones. Provide an isolated way for authors to try answers and see the resulting engine effects without changing their real saves.
+
+### Implemented contract
+
+Story schema 1.2.0 adds `puzzles` to locations. Each puzzle has an `id`, `prompt`, optional `choices`, `accepted_answers`, `success_outcome`, and `failure_outcome`. Optional success effects are a declared `quest_flag`, `journal_fact`, and `event_id` (including one-time event item grants). A zero `attempt_limit` means unlimited. `hint_trigger` is either `request` or `after_attempts`; automatic hints require a `hint_after` failure count. `close_exit` names a location and direction and `close_after` gives the failure count at which that exit permanently closes. Missing hints and penalties have no effect. Answers are compared case-insensitively after trimming surrounding whitespace; choices must include each accepted answer.
+
+`answer_puzzle` and `request_puzzle_hint` are MCP actions. Incorrect answers are applied attempts, not invalid commands; malformed choices, unavailable puzzles, and exhausted limits are rejected without consuming attempts. Success effects happen once. Progress and revealed hints survive saves; a correct answer does not count towards failure penalties.
+
+`get_game_context` returns the discovered map and current visible puzzles, without correct-answer markers or unrevealed hints. Initial and historical replay scenes use knowledge available at that point. The game window displays the discovered map; isolated authoring playtests also provide movement, puzzle answers, and requested hints. Authoring Playtest uses a temporary library and game. The authoring warning flags every configured path closure as a possible lockout; it does not prove a story is unwinnable or detect all lockouts.
+
+These are spoiler-reduction features, not secrecy guarantees: story packages and portable saves contain the full story and may be read directly by external tools.
+
+## Unresolved questions
+
+No product questions are currently identified.
 
 ## Decisions from the story-authoring exercise
 
@@ -101,7 +112,7 @@ These are constraints of the current implementation, not decisions that this RFC
 
 ## Initial direction from the story-authoring exercise
 
-The first example story will use a complex, interconnected authored location graph and rely on gradual discovery: the player or external AI narrator may keep a map of places and exits already encountered, while undiscovered areas remain unknown. The current engine does not guarantee map persistence or generate a discovered map. The story will use explicit item pickup and one-time event grants, and supported item/object interactions rather than typed-answer puzzle evaluation. Its in-world machine may represent the player's AI narrator in the fiction, and the ending may describe a mind-merging transformation, but neither will claim to identify or change the external AI tool. These choices constrain the example story; they do not settle whether future versions should add map state or new puzzle rules.
+The first example story uses a complex, interconnected authored location graph and gradual discovery. It uses explicit item pickup, one-time event grants, and supported item/object interactions. Its in-world machine may represent the player's AI narrator in the fiction, and the ending may describe a mind-merging transformation, but neither identifies or changes the external AI tool.
 
 ## Related records
 

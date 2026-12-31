@@ -1,6 +1,6 @@
 use std::env;
 use std::fs::{self, File};
-use std::io::BufWriter;
+use std::io::{BufReader, BufWriter, Read};
 
 use base64::Engine;
 use image::DynamicImage;
@@ -22,30 +22,42 @@ struct Job {
     fps: u32,
     audio_sample_rate: u32,
     audio_channels: u16,
+    audio_pcm_path: String,
     frames: Vec<FrameInput>,
 }
 
 #[derive(Deserialize)]
 struct FrameInput {
     png_base64: String,
-    pcm_s16le_base64: String,
     duration_frames: u32,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let input = fs::read_to_string(env::args().nth(1).ok_or("missing job path")?)?;
+    let argument = env::args().nth(1).ok_or("missing job path")?;
+    if argument == "--version" || argument == "-version" {
+        println!("{}", include_str!("../../../internal/game/VERSION").trim());
+        return Ok(());
+    }
+    let input = fs::read_to_string(argument)?;
     let job: Job = serde_json::from_str(&input)?;
     encode(job)
 }
 
 fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
-    if job.width == 0 || job.height == 0 || job.fps == 0 {
+    if job.width == 0
+        || job.height == 0
+        || job.width % 2 != 0
+        || job.height % 2 != 0
+        || job.fps == 0
+    {
         return Err("invalid video dimensions or frame rate".into());
     }
+    let coded_width = job.width.checked_add(15).ok_or("video width overflow")? & !15;
+    let coded_height = job.height.checked_add(15).ok_or("video height overflow")? & !15;
     let time_base = TimeBase::new(1, job.fps as i64);
     let mut h264_params = oxideav_core::CodecParameters::video(CodecId::new("h264"));
-    h264_params.width = Some(job.width);
-    h264_params.height = Some(job.height);
+    h264_params.width = Some(coded_width);
+    h264_params.height = Some(coded_height);
     h264_params.pixel_format = Some(PixelFormat::Yuv420P);
     h264_params.frame_rate = Some(Rational::new(job.fps as i64, 1));
     // Replays are slideshows: every scene is encoded once as a keyframe and held for its duration.
@@ -58,7 +70,6 @@ fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
     let mut video_packets = Vec::new();
     let mut scene_starts = Vec::new();
     let mut audio_packets = Vec::new();
-    let mut audio_pcm = Vec::new();
     let mut pts = 0i64;
     for (index, frame_input) in job.frames.iter().enumerate() {
         if frame_input.duration_frames == 0 {
@@ -68,7 +79,7 @@ fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
         let image = image::load_from_memory(&png)?;
         let frame = Frame::Video(VideoFrame {
             pts: Some(index as i64),
-            planes: to_yuv420(&image, job.width, job.height),
+            planes: to_yuv420(&image, job.width, job.height, coded_width, coded_height),
         });
         video_encoder.send_frame(&frame)?;
         while let Ok(packet) = video_encoder.receive_packet() {
@@ -76,9 +87,7 @@ fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
         }
         scene_starts.push((pts, frame_input.duration_frames as i64));
         pts += frame_input.duration_frames as i64;
-        let pcm =
-            base64::engine::general_purpose::STANDARD.decode(&frame_input.pcm_s16le_base64)?;
-        audio_pcm.extend_from_slice(&pcm);
+        println!("{}", 0.25 * (index + 1) as f64 / job.frames.len() as f64);
     }
     eprintln!("T video {:?}", t0.elapsed());
     video_encoder.flush()?;
@@ -93,55 +102,45 @@ fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
         )
         .into());
     }
+    if coded_width != job.width || coded_height != job.height {
+        for packet in &mut video_packets {
+            packet.data = crop_h264_packet(
+                &packet.data,
+                coded_width,
+                coded_height,
+                job.width,
+                job.height,
+            )?;
+        }
+    }
     let hop_bytes = 1024usize * job.audio_channels as usize * 2;
-    let hops: Vec<Vec<u8>> = audio_pcm
-        .chunks(hop_bytes)
-        .map(|chunk| {
-            let mut hop = chunk.to_vec();
-            hop.resize(hop_bytes, 0);
-            hop
-        })
-        .collect();
-    // The AAC rate loop is slow, so independent segments are encoded in parallel. Each segment
-    // is primed with the preceding hops so the transform overlap stays continuous.
+    // Prime each bounded segment with preceding hops to preserve transform overlap.
     const SEGMENT_HOPS: usize = 128;
     const PRIME_HOPS: usize = 2;
-    let segment_starts: Vec<usize> = (0..hops.len()).step_by(SEGMENT_HOPS).collect();
-    let workers = std::thread::available_parallelism().map_or(2, |n| n.get());
-    let next_segment = std::sync::atomic::AtomicUsize::new(0);
-    let results = std::sync::Mutex::new(vec![None; segment_starts.len()]);
-    let failure = std::sync::Mutex::new(None::<String>);
-    std::thread::scope(|scope| {
-        for _ in 0..workers.min(segment_starts.len()) {
-            scope.spawn(|| loop {
-                let slot = next_segment.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if slot >= segment_starts.len() {
-                    return;
-                }
-                let start = segment_starts[slot];
-                let end = (start + SEGMENT_HOPS).min(hops.len());
-                let prime_from = start.saturating_sub(PRIME_HOPS);
-                let is_last = end == hops.len();
-                match encode_audio_segment(
-                    &job,
-                    &hops[prime_from..end],
-                    start - prime_from,
-                    is_last,
-                ) {
-                    Ok(packets) => results.lock().unwrap()[slot] = Some(packets),
-                    Err(error) => {
-                        *failure.lock().unwrap() = Some(error);
-                        return;
-                    }
-                }
-            });
+    let file = File::open(&job.audio_pcm_path)?;
+    let mut remaining = file.metadata()?.len();
+    let total_audio_bytes = remaining;
+    let mut reader = BufReader::new(file);
+    let mut previous: Vec<Vec<u8>> = Vec::new();
+    while remaining > 0 {
+        let skip = previous.len();
+        let mut segment = previous;
+        for _ in 0..SEGMENT_HOPS {
+            if remaining == 0 {
+                break;
+            }
+            let count = remaining.min(hop_bytes as u64) as usize;
+            let mut hop = vec![0; hop_bytes];
+            reader.read_exact(&mut hop[..count])?;
+            remaining -= count as u64;
+            segment.push(hop);
         }
-    });
-    if let Some(error) = failure.into_inner().unwrap() {
-        return Err(error.into());
-    }
-    for segment in results.into_inner().unwrap() {
-        audio_packets.extend(segment.ok_or("audio segment missing")?);
+        audio_packets.extend(encode_audio_segment(&job, &segment, skip, remaining == 0)?);
+        previous = segment[segment.len().saturating_sub(PRIME_HOPS)..].to_vec();
+        println!(
+            "{}",
+            0.25 + 0.7 * (total_audio_bytes - remaining) as f64 / total_audio_bytes as f64
+        );
     }
     eprintln!("T audio {:?}", t0.elapsed());
 
@@ -150,6 +149,8 @@ fn encode(job: Job) -> Result<(), Box<dyn std::error::Error>> {
         .ok_or("H.264 encoder produced no packets")?;
     let avcc = avcc_from_annex_b(&first_video.data)?;
     let mut video_params = h264_params;
+    video_params.width = Some(job.width);
+    video_params.height = Some(job.height);
     video_params.extradata = avcc;
     let mut audio_params = oxideav_core::CodecParameters::audio(CodecId::new("aac"));
     audio_params.sample_rate = Some(job.audio_sample_rate);
@@ -277,6 +278,85 @@ fn strip_adts(frame: &[u8]) -> Result<(Vec<u8>, usize), Box<dyn std::error::Erro
     Ok((frame[offset..end].to_vec(), 1024))
 }
 
+// The encoder requires macroblock-aligned input. Signal the visible 4:2:0
+// rectangle in every SPS so players display the RFC's exact dimensions.
+fn crop_h264_packet(
+    data: &[u8],
+    coded_width: u32,
+    coded_height: u32,
+    width: u32,
+    height: u32,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    use oxideav_core::bits::BitReader;
+    use oxideav_h264::encoder::bitstream::BitWriter;
+    use oxideav_h264::encoder::nal::build_nal_unit;
+    use oxideav_h264::nal::{parse_nal_unit, NalUnitType};
+    use oxideav_h264::sps::Sps;
+
+    let mut result = Vec::new();
+    for unit in split_annex_b(data) {
+        let nal = parse_nal_unit(unit)?;
+        if nal.header.nal_unit_type != NalUnitType::Sps {
+            result.extend_from_slice(&[0, 0, 0, 1]);
+            result.extend_from_slice(unit);
+            continue;
+        }
+        let sps = Sps::parse(&nal.rbsp)?;
+        if !matches!(sps.profile_idc, 66 | 77 | 88)
+            || sps.chroma_format_idc != 1
+            || sps.pic_order_cnt_type != 0
+            || !sps.frame_mbs_only_flag
+            || sps.frame_cropping.is_some()
+            || (sps.pic_width_in_mbs_minus1 + 1) * 16 != coded_width
+            || (sps.pic_height_in_map_units_minus1 + 1) * 16 != coded_height
+        {
+            return Err("unsupported H.264 sequence parameters for cropping".into());
+        }
+        let mut reader = BitReader::new(&nal.rbsp);
+        reader.skip(24)?;
+        for _ in 0..5 {
+            let width = reader.read_unary()?;
+            reader.skip(width)?;
+        }
+        reader.skip(1)?;
+        for _ in 0..2 {
+            let width = reader.read_unary()?;
+            reader.skip(width)?;
+        }
+        reader.skip(2)?;
+        let crop_bit = reader.bit_position();
+        if reader.read_u1()? != 0 {
+            return Err("unexpected H.264 crop flag".into());
+        }
+        let mut source = BitReader::new(&nal.rbsp);
+        let mut output = BitWriter::new();
+        for _ in 0..crop_bit {
+            output.u(1, source.read_u1()?);
+        }
+        source.read_u1()?;
+        output.u(1, 1);
+        output.ue(0);
+        output.ue((coded_width - width) / 2);
+        output.ue(0);
+        output.ue((coded_height - height) / 2);
+        while source.bits_remaining() > 0 {
+            output.u(1, source.read_u1()?);
+        }
+        let new_rbsp = output.into_bytes();
+        let cropped = Sps::parse(&new_rbsp)?;
+        let crop = cropped.frame_cropping.ok_or("H.264 crop was not written")?;
+        if crop.right != (coded_width - width) / 2 || crop.bottom != (coded_height - height) / 2 {
+            return Err("H.264 crop does not match the requested dimensions".into());
+        }
+        result.extend_from_slice(&build_nal_unit(
+            nal.header.nal_ref_idc,
+            NalUnitType::Sps,
+            &new_rbsp,
+        ));
+    }
+    Ok(result)
+}
+
 fn split_annex_b(data: &[u8]) -> Vec<&[u8]> {
     let mut units = Vec::new();
     let mut starts = Vec::new();
@@ -345,16 +425,55 @@ fn bytes_to_i16(bytes: &[u8]) -> Vec<i16> {
         .collect()
 }
 
-fn to_yuv420(image: &DynamicImage, width: u32, height: u32) -> Vec<VideoPlane> {
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use oxideav_h264::encoder::nal::build_nal_unit;
+    use oxideav_h264::encoder::sps::{build_baseline_sps_rbsp, BaselineSpsConfig};
+    use oxideav_h264::nal::{parse_nal_unit, NalUnitType};
+    use oxideav_h264::sps::Sps;
+
+    #[test]
+    fn aligns_1080p_without_changing_visible_height() {
+        let rbsp = build_baseline_sps_rbsp(&BaselineSpsConfig {
+            width_in_mbs: 120,
+            height_in_mbs: 68,
+            ..Default::default()
+        });
+        let packet = build_nal_unit(3, NalUnitType::Sps, &rbsp);
+        let cropped = crop_h264_packet(&packet, 1920, 1088, 1920, 1080).unwrap();
+        let units = split_annex_b(&cropped);
+        let nal = parse_nal_unit(units[0]).unwrap();
+        let sps = Sps::parse(&nal.rbsp).unwrap();
+        let crop = sps.frame_cropping.unwrap();
+        assert_eq!((crop.left, crop.right, crop.top, crop.bottom), (0, 0, 0, 4));
+    }
+}
+
+fn to_yuv420(
+    image: &DynamicImage,
+    visible_width: u32,
+    visible_height: u32,
+    width: u32,
+    height: u32,
+) -> Vec<VideoPlane> {
     let image = image
-        .resize_exact(width, height, image::imageops::FilterType::Triangle)
+        .resize_exact(
+            visible_width,
+            visible_height,
+            image::imageops::FilterType::Triangle,
+        )
         .to_rgb8();
     let mut y = vec![0u8; (width * height) as usize];
     let mut u = vec![0u8; (width / 2 * (height / 2)) as usize];
     let mut v = vec![0u8; (width / 2 * (height / 2)) as usize];
     for row in 0..height {
         for col in 0..width {
-            let pixel = image.get_pixel(col, row).0;
+            let pixel = if col < visible_width && row < visible_height {
+                image.get_pixel(col, row).0
+            } else {
+                [0, 0, 0]
+            };
             let (red, green, blue) = (pixel[0] as i32, pixel[1] as i32, pixel[2] as i32);
             y[(row * width + col) as usize] =
                 ((66 * red + 129 * green + 25 * blue + 128) / 256 + 16).clamp(16, 235) as u8;
@@ -362,7 +481,11 @@ fn to_yuv420(image: &DynamicImage, width: u32, height: u32) -> Vec<VideoPlane> {
     }
     for row in (0..height).step_by(2) {
         for col in (0..width).step_by(2) {
-            let pixel = image.get_pixel(col, row).0;
+            let pixel = if col < visible_width && row < visible_height {
+                image.get_pixel(col, row).0
+            } else {
+                [0, 0, 0]
+            };
             let (red, green, blue) = (pixel[0] as i32, pixel[1] as i32, pixel[2] as i32);
             let index = ((row / 2) * (width / 2) + col / 2) as usize;
             u[index] =

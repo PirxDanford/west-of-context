@@ -17,22 +17,36 @@ type ReplayExportSettings struct {
 	ManualDurations   []float64 `json:"manualDurations,omitempty"`
 }
 
-func ExportReplayVideo(ctx context.Context, outputPath string, timeline ReplayTimeline, settings ReplayExportSettings, onProgress func(float64)) error {
+func ExportReplayVideo(ctx context.Context, outputPath string, timeline ReplayTimeline, settings ReplayExportSettings, frames []string, onProgress func(float64)) error {
 	if outputPath == "" {
 		return fmt.Errorf("choose an output file")
 	}
 	if !strings.EqualFold(filepath.Ext(outputPath), ".mp4") {
 		return fmt.Errorf("video export requires an .mp4 filename")
 	}
-	steps := BuildReplaySteps(timeline)
+	if math.IsNaN(settings.AudioVolume) || math.IsInf(settings.AudioVolume, 0) || settings.AudioVolume < 0 || settings.AudioVolume > 1 {
+		return fmt.Errorf("replay audio volume must be between 0 and 1")
+	}
+	steps, err := prepareReplaySteps(timeline)
+	if err != nil {
+		return err
+	}
 	if len(steps) == 0 {
 		return fmt.Errorf("this session has no replay events to export")
+	}
+	if len(frames) != len(steps) {
+		return fmt.Errorf("review every replay frame before exporting")
+	}
+	for _, frame := range frames {
+		if frame == "" {
+			return fmt.Errorf("review every replay frame before exporting")
+		}
 	}
 	durations, err := replayDurations(settings, len(steps))
 	if err != nil {
 		return err
 	}
-	return encodeReplayMP4(ctx, outputPath, timeline, steps, durations, settings, onProgress)
+	return encodeReplayMP4(ctx, outputPath, timeline, steps, durations, settings, frames, onProgress)
 }
 
 func replayDurations(settings ReplayExportSettings, count int) ([]float64, error) {
@@ -46,12 +60,12 @@ func replayDurations(settings ReplayExportSettings, count int) ([]float64, error
 		duration = 2
 	case "click":
 		if len(settings.ManualDurations) != count {
-			return nil, fmt.Errorf("advance-on-click needs one recorded duration per action")
+			return nil, fmt.Errorf("advance-on-click needs one recorded duration per replay step")
 		}
 		durations := append([]float64(nil), settings.ManualDurations...)
 		for _, value := range durations {
-			if value < 0.5 || value > 300 || math.IsNaN(value) || math.IsInf(value, 0) {
-				return nil, fmt.Errorf("manual replay durations must be between 0.5 and 300 seconds")
+			if value <= 0 || value > float64(math.MaxUint32)/30 || math.IsNaN(value) || math.IsInf(value, 0) {
+				return nil, fmt.Errorf("manual replay duration must be positive and within the video format limit")
 			}
 		}
 		return durations, nil

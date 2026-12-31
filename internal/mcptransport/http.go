@@ -7,7 +7,9 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -25,7 +27,7 @@ type HTTPService struct {
 	mu       sync.Mutex
 	handler  http.Handler
 	server   *http.Server
-	listener net.Listener
+	listener *dualListener
 	port     int
 
 	preferredPort int
@@ -34,9 +36,98 @@ type HTTPService struct {
 }
 
 func NewHTTPService(mcpHandler http.Handler, token *PairingToken) *HTTPService {
-	protected := RequireBearerTokenFunc(token.Current, mcpHandler)
+	admission := NewAdmission()
+	return NewHTTPServiceWithAdmission(mcpHandler, token, admission)
+}
+
+func NewHTTPServiceWithAdmission(mcpHandler http.Handler, token *PairingToken, admission *Admission) *HTTPService {
+	admitted := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			http.Error(w, "invalid client address", http.StatusBadRequest)
+			return
+		}
+		address, err := netip.ParseAddr(host)
+		if err != nil {
+			http.Error(w, "invalid client address", http.StatusBadRequest)
+			return
+		}
+		address = address.Unmap()
+		if !address.IsLoopback() && !address.IsPrivate() && !address.IsLinkLocalUnicast() {
+			http.Error(w, "only local and private network clients are supported", http.StatusForbidden)
+			return
+		}
+		authenticate := func() bool {
+			return validBearerToken(r, token.Current())
+		}
+		var done func()
+		if r.Method == http.MethodGet {
+			done, err = admission.BeginStream(r.Context(), address, authenticate)
+		} else {
+			done, err = admission.Begin(r.Context(), address, authenticate)
+		}
+		if err != nil {
+			switch {
+			case errors.Is(err, ErrCredential):
+				writeUnauthorized(w)
+			case errors.Is(err, ErrAdmissionLimit):
+				http.Error(w, err.Error(), http.StatusTooManyRequests)
+			case errors.Is(err, ErrAdmissionBusy):
+				http.Error(w, err.Error(), http.StatusConflict)
+			default:
+				http.Error(w, "connection was not approved", http.StatusForbidden)
+			}
+			return
+		}
+		defer done()
+		if r.Method == http.MethodGet {
+			ctx, cancel := context.WithCancel(r.Context())
+			defer cancel()
+			untrack := admission.TrackStream(cancel)
+			defer untrack()
+			r = r.WithContext(ctx)
+		}
+		mcpHandler.ServeHTTP(w, r)
+	})
+	protected := RequireBearerTokenFunc(token.Current, admitted)
 	crossOrigin := http.NewCrossOriginProtection()
-	return &HTTPService{handler: crossOrigin.Handler(protected)}
+	originChecked := crossOrigin.Handler(protected)
+	return &HTTPService{handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !validEndpointHost(r) {
+			http.Error(w, "invalid endpoint host", http.StatusForbidden)
+			return
+		}
+		originChecked.ServeHTTP(w, r)
+	})}
+}
+
+func validEndpointHost(r *http.Request) bool {
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(*net.TCPAddr)
+	if !ok || local == nil {
+		return false
+	}
+	localIP, ok := netip.AddrFromSlice(local.IP)
+	if !ok {
+		return false
+	}
+	localIP = localIP.Unmap()
+	if local.Zone != "" && localIP.Is6() {
+		localIP = localIP.WithZone(local.Zone)
+	}
+	host := r.Host
+	if parsedHost, port, err := net.SplitHostPort(host); err == nil {
+		if port != fmt.Sprint(local.Port) {
+			return false
+		}
+		host = parsedHost
+	} else {
+		host = strings.TrimPrefix(strings.TrimSuffix(host, "]"), "[")
+	}
+	if strings.EqualFold(host, "localhost") {
+		return localIP.IsLoopback()
+	}
+	address, err := netip.ParseAddr(host)
+	return err == nil && address.Unmap() == localIP
 }
 
 func (s *HTTPService) Start() error {
@@ -123,20 +214,30 @@ func (s *HTTPService) Status() HTTPStatus {
 		return HTTPStatus{Message: "MCP listener is stopped"}
 	}
 	port := s.port
+	ipv4, ipv6 := s.listener.families()
 	status := HTTPStatus{
 		Port:       port,
 		Listening:  true,
 		LANEnabled: s.lan,
-		LocalURL:   endpoint("127.0.0.1", port),
 		Message:    "MCP listener is ready",
 	}
-	if s.failed {
+	if s.failed || (!ipv4 && !ipv6) {
 		status.Listening = false
 		status.Message = "MCP listener stopped unexpectedly"
 		return status
 	}
+	if ipv6 {
+		status.LocalURL = endpoint("::1", port)
+	} else {
+		status.LocalURL = endpoint("127.0.0.1", port)
+	}
+	if !ipv4 {
+		status.Message = "MCP listener is ready (IPv4 unavailable)"
+	} else if !ipv6 {
+		status.Message = "MCP listener is ready (IPv6 unavailable)"
+	}
 	if s.lan {
-		status.LANURLs = lanEndpoints(port)
+		status.LANURLs = lanEndpoints(port, ipv4, ipv6)
 	}
 	return status
 }
@@ -166,18 +267,6 @@ func (s *HTTPService) stopLocked() error {
 	return nil
 }
 
-func bind(lan bool, port int) (net.Listener, error) {
-	address := net.JoinHostPort("127.0.0.1", fmt.Sprint(port))
-	if lan {
-		address = net.JoinHostPort("0.0.0.0", fmt.Sprint(port))
-	}
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		return nil, fmt.Errorf("start MCP HTTP listener: %w", err)
-	}
-	return listener, nil
-}
-
 func (s *HTTPService) listenLocked(lan bool, port int) error {
 	listener, err := bind(lan, port)
 	if err != nil {
@@ -187,11 +276,14 @@ func (s *HTTPService) listenLocked(lan bool, port int) error {
 	return nil
 }
 
-func (s *HTTPService) serveLocked(listener net.Listener, lan bool) {
+func (s *HTTPService) serveLocked(listener *dualListener, lan bool) {
 	server := &http.Server{
 		Handler:           s.handler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		WriteTimeout:      5 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    32 << 10,
 	}
 	s.listener = listener
 	s.server = server
@@ -225,15 +317,16 @@ func (s *HTTPService) ClientSetup(lan bool, token *PairingToken) (string, error)
 }
 
 func endpoint(host string, port int) string {
-	return "http://" + net.JoinHostPort(host, fmt.Sprint(port)) + "/mcp"
+	return (&url.URL{Scheme: "http", Host: net.JoinHostPort(host, fmt.Sprint(port)), Path: "/mcp"}).String()
 }
 
-func lanEndpoints(port int) []string {
+func lanEndpoints(port int, allowIPv4, allowIPv6 bool) []string {
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		return nil
 	}
-	addresses := make([]string, 0)
+	ipv6 := make([]string, 0)
+	ipv4 := make([]string, 0)
 	for _, networkInterface := range interfaces {
 		if networkInterface.Flags&net.FlagUp == 0 || networkInterface.Flags&net.FlagLoopback != 0 {
 			continue
@@ -244,12 +337,20 @@ func lanEndpoints(port int) []string {
 		}
 		for _, address := range interfaceAddresses {
 			prefix, err := netip.ParsePrefix(address.String())
-			if err != nil || !prefix.Addr().IsPrivate() || !prefix.Addr().Is4() {
+			if err != nil || !prefix.Addr().IsPrivate() {
 				continue
 			}
-			addresses = append(addresses, endpoint(prefix.Addr().String(), port))
+			address := prefix.Addr().Unmap()
+			if address.Is4() {
+				if allowIPv4 {
+					ipv4 = append(ipv4, endpoint(address.String(), port))
+				}
+			} else if allowIPv6 {
+				ipv6 = append(ipv6, endpoint(address.String(), port))
+			}
 		}
 	}
-	sort.Strings(addresses)
-	return addresses
+	sort.Strings(ipv6)
+	sort.Strings(ipv4)
+	return append(ipv6, ipv4...)
 }

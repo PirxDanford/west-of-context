@@ -16,28 +16,39 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+const MaxHTTPRequestBytes = ((game.MaxSaveBytes + 2) / 3 * 4) + (1 << 20)
+
 type Server struct {
 	*mcp.Server
 	ui *gameui.Controller
 }
 
 type storySummary struct {
-	ID      string `json:"story_id"`
-	Version string `json:"story_version"`
-	Title   string `json:"title"`
+	ID              string                   `json:"story_id"`
+	Version         string                   `json:"story_version"`
+	Title           string                   `json:"title"`
+	ContentAdvisory storylib.ContentAdvisory `json:"content_advisory"`
 }
 
 type startGameInput struct {
 	StoryID               string `json:"story_id" jsonschema:"ID of a storyline installed in the local game library"`
+	StoryVersion          string `json:"story_version,omitempty" jsonschema:"Optional installed version; defaults to the newest version"`
 	PresentationProfileID string `json:"presentation_profile_id,omitempty" jsonschema:"Optional profile ID from this story's authored presentation profiles"`
 }
 
+type startGameResult struct {
+	game.GameSummary
+	ContentAdvisory storylib.ContentAdvisory `json:"content_advisory"`
+}
+
 type storyPresentationProfilesInput struct {
-	StoryID string `json:"story_id" jsonschema:"ID of a storyline installed in the local game library"`
+	StoryID      string `json:"story_id" jsonschema:"ID of a storyline installed in the local game library"`
+	StoryVersion string `json:"story_version,omitempty" jsonschema:"Optional installed version; defaults to the newest version"`
 }
 
 type storyPresentationProfilesResult struct {
 	StoryID                string                     `json:"story_id"`
+	StoryVersion           string                     `json:"story_version"`
 	DefaultProfileID       string                     `json:"default_profile_id,omitempty"`
 	PlayerMaySelectAtStart bool                       `json:"player_may_select_at_start,omitempty"`
 	Profiles               []game.PresentationProfile `json:"profiles"`
@@ -50,11 +61,12 @@ type previewStoryImportInput struct {
 
 type installStoryImportInput struct {
 	previewStoryImportInput
-	Replace bool `json:"replace,omitempty" jsonschema:"Explicitly replace an installed package with the same story ID"`
+	Replace bool `json:"replace,omitempty" jsonschema:"Explicitly replace an installed package with the same story ID and version"`
 }
 
 type removeStoryInput struct {
-	StoryID string `json:"story_id" jsonschema:"UUID of the installed storyline to remove"`
+	StoryID      string `json:"story_id" jsonschema:"UUID of the installed storyline to remove"`
+	StoryVersion string `json:"story_version,omitempty" jsonschema:"Version to remove; required when multiple versions are installed"`
 }
 
 type storyImportPreview struct {
@@ -64,8 +76,9 @@ type storyImportPreview struct {
 }
 
 type storyRemovalResult struct {
-	StoryID string `json:"story_id"`
-	Removed bool   `json:"removed"`
+	StoryID      string `json:"story_id"`
+	StoryVersion string `json:"story_version,omitempty"`
+	Removed      bool   `json:"removed"`
 }
 
 type gameInput struct {
@@ -137,6 +150,19 @@ type moveInput struct {
 	Verbosity game.Verbosity `json:"verbosity,omitempty" jsonschema:"Optional result detail: low, normal, or high"`
 }
 
+type puzzleInput struct {
+	GameID    string         `json:"game_id" jsonschema:"Local game ID"`
+	PuzzleID  string         `json:"puzzle_id" jsonschema:"ID of a puzzle in the current location"`
+	Verbosity game.Verbosity `json:"verbosity,omitempty" jsonschema:"Optional result detail: low, normal, or high"`
+}
+
+type puzzleAnswerInput struct {
+	GameID    string         `json:"game_id" jsonschema:"Local game ID"`
+	PuzzleID  string         `json:"puzzle_id" jsonschema:"ID of a puzzle in the current location"`
+	Answer    string         `json:"answer" jsonschema:"Player's answer or selected choice"`
+	Verbosity game.Verbosity `json:"verbosity,omitempty" jsonschema:"Optional result detail: low, normal, or high"`
+}
+
 type historyInput struct {
 	GameID string  `json:"game_id" jsonschema:"Local game ID"`
 	From   *uint64 `json:"from,omitempty" jsonschema:"First action number, inclusive"`
@@ -182,14 +208,18 @@ func New(engine *game.Engine, serverVersion string, stories map[string]game.Stor
 }
 
 func NewWithUI(engine *game.Engine, serverVersion string, stories map[string]game.Storyline, ui *gameui.Controller) *Server {
-	return newServer(engine, serverVersion, stories, nil, ui)
+	return newServer(engine, serverVersion, stories, nil, ui, true, true)
 }
 
 func NewWithLibrary(engine *game.Engine, serverVersion string, library *storylib.Library, ui *gameui.Controller) *Server {
-	return newServer(engine, serverVersion, nil, library, ui)
+	return newServer(engine, serverVersion, nil, library, ui, true, true)
 }
 
-func newServer(engine *game.Engine, serverVersion string, stories map[string]game.Storyline, library *storylib.Library, ui *gameui.Controller) *Server {
+func NewHTTPWithLibrary(engine *game.Engine, serverVersion string, library *storylib.Library, ui *gameui.Controller, local bool) *Server {
+	return newServer(engine, serverVersion, nil, library, ui, false, local)
+}
+
+func newServer(engine *game.Engine, serverVersion string, stories map[string]game.Storyline, library *storylib.Library, ui *gameui.Controller, storyTools, localPaths bool) *Server {
 	server := mcp.NewServer(
 		&mcp.Implementation{
 			Name:        "west-of-context-game",
@@ -208,14 +238,14 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 	addTool(server, &mcp.Tool{
 		Name:        "list_storylines",
 		Title:       "List Storylines",
-		Description: "List storylines installed in this local game app.",
+		Description: "List installed storylines and their content advisories. Show the advisory when offering a story; assessments are unverified and unrated stories should be treated as mature.",
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, any, error) {
 		if library != nil {
 			return nil, library.List(), nil
 		}
 		result := make([]storySummary, 0, len(stories))
 		for id, story := range stories {
-			result = append(result, storySummary{ID: id, Version: story.Version, Title: story.Title})
+			result = append(result, storySummary{ID: id, Version: story.Version, Title: story.Title, ContentAdvisory: storylib.UnratedContentAdvisory()})
 		}
 		sort.Slice(result, func(i, j int) bool { return result[i].ID < result[j].ID })
 		return nil, result, nil
@@ -229,12 +259,14 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 		var story game.Storyline
 		var err error
 		if library != nil {
-			story, err = library.Get(input.StoryID)
+			story, err = library.GetVersion(input.StoryID, input.StoryVersion)
 		} else {
 			var ok bool
 			story, ok = stories[input.StoryID]
 			if !ok {
 				err = fmt.Errorf("storyline %q is not installed", input.StoryID)
+			} else if input.StoryVersion != "" && input.StoryVersion != story.Version {
+				err = fmt.Errorf("storyline %q version %q is not installed", input.StoryID, input.StoryVersion)
 			}
 		}
 		if err != nil {
@@ -242,13 +274,14 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 		}
 		return nil, storyPresentationProfilesResult{
 			StoryID:                input.StoryID,
+			StoryVersion:           story.Version,
 			DefaultProfileID:       story.DefaultPresentationProfileID,
 			PlayerMaySelectAtStart: story.AllowPresentationProfileSelection,
 			Profiles:               append([]game.PresentationProfile(nil), story.PresentationProfiles...),
 		}, nil
 	})
 
-	if library != nil {
+	if library != nil && storyTools {
 		addTool(server, &mcp.Tool{
 			Name:        "preview_story_import",
 			Title:       "Preview Story Import",
@@ -264,7 +297,7 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 		addTool(server, &mcp.Tool{
 			Name:        "install_storyline",
 			Title:       "Install Storyline",
-			Description: "Validate and atomically install a local JSON storyline package. Existing IDs require explicit replacement.",
+			Description: "Validate and atomically install a local JSON storyline package. Replacing the same story ID and version requires explicit permission.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, input installStoryImportInput) (*mcp.CallToolResult, storyImportPreview, error) {
 			summary, err := library.Install(input.SourceJSON, input.Assets, input.Replace)
 			if err != nil {
@@ -283,11 +316,11 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			Title:       "Remove Storyline",
 			Description: "Remove an installed local storyline package. Existing game instances remain unchanged.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, input removeStoryInput) (*mcp.CallToolResult, storyRemovalResult, error) {
-			if err := library.Remove(input.StoryID); err != nil {
+			if err := library.RemoveVersion(input.StoryID, input.StoryVersion); err != nil {
 				return nil, storyRemovalResult{}, err
 			}
 			updateStorylineCount(ui, library)
-			return nil, storyRemovalResult{StoryID: input.StoryID, Removed: true}, nil
+			return nil, storyRemovalResult{StoryID: input.StoryID, StoryVersion: input.StoryVersion, Removed: true}, nil
 		})
 	}
 
@@ -295,21 +328,28 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 		Name:        "start_game",
 		Title:       "Start Game",
 		Description: "Start an independent local game from an installed storyline. Optionally choose one of that story's presentation profiles. Returns a new local game_id.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, input startGameInput) (*mcp.CallToolResult, game.GameSummary, error) {
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input startGameInput) (*mcp.CallToolResult, startGameResult, error) {
 		var story game.Storyline
 		var err error
+		advisory := storylib.UnratedContentAdvisory()
 		if library != nil {
-			story, err = library.Get(input.StoryID)
+			var summary storylib.Summary
+			story, summary, err = library.GetVersionWithSummary(input.StoryID, input.StoryVersion)
+			if err == nil {
+				advisory = summary.ContentAdvisory
+			}
 		} else {
 			var ok bool
 			story, ok = stories[input.StoryID]
 			if !ok {
 				err = fmt.Errorf("storyline %q is not installed", input.StoryID)
+			} else if input.StoryVersion != "" && input.StoryVersion != story.Version {
+				err = fmt.Errorf("storyline %q version %q is not installed", input.StoryID, input.StoryVersion)
 			}
 		}
 		if err != nil {
 			reportStartGameFailure(ui, err)
-			return nil, game.GameSummary{}, err
+			return nil, startGameResult{}, err
 		}
 		result, err := engine.StartGameWithPresentationProfile(story, input.PresentationProfileID)
 		if err != nil {
@@ -318,7 +358,7 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			ui.ShowGame(result.ID)
 			ui.SetLastOperation("Game started")
 		}
-		return nil, result, err
+		return nil, startGameResult{GameSummary: result, ContentAdvisory: advisory}, err
 	})
 
 	addTool(server, &mcp.Tool{
@@ -452,6 +492,9 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			Title:       "Display Game Image",
 			Description: "Show a client-created PNG or JPEG in the native game window. Send the current game_id and state_revision from get_game_context plus image_path (absolute path to a local PNG/JPEG file, preferred: full resolution and no image data in the call). image_base64 is a fallback; mime_type is optional.",
 		}, func(_ context.Context, _ *mcp.CallToolRequest, input displayGameImageInput) (*mcp.CallToolResult, displayGameImageInfo, error) {
+			if input.ImagePath != "" && !localPaths {
+				return nil, displayGameImageInfo{}, errors.New("image_path is available only to local clients; use image_base64 instead")
+			}
 			state, err := engine.GetGameContext(input.GameID)
 			if err != nil {
 				return nil, displayGameImageInfo{}, err
@@ -607,6 +650,38 @@ func newServer(engine *game.Engine, serverVersion string, stories map[string]gam
 			return nil, game.ActionResult{}, err
 		}
 		result, err := engine.Move(input.GameID, input.Direction, selectedVerbosity)
+		if result.ActionNumber > 0 {
+			handler.recordUIAction(result)
+		}
+		return nil, result, err
+	})
+
+	addTool(server, &mcp.Tool{
+		Name:        "answer_puzzle",
+		Title:       "Answer Puzzle",
+		Description: "Submit the player's answer to an engine-checked puzzle in the current location. Only the engine determines its result.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input puzzleAnswerInput) (*mcp.CallToolResult, game.ActionResult, error) {
+		verbosity, err := resolveVerbosity(engine, input.GameID, input.Verbosity)
+		if err != nil {
+			return nil, game.ActionResult{}, err
+		}
+		result, err := engine.AnswerPuzzle(input.GameID, input.PuzzleID, input.Answer, verbosity)
+		if result.ActionNumber > 0 {
+			handler.recordUIAction(result)
+		}
+		return nil, result, err
+	})
+
+	addTool(server, &mcp.Tool{
+		Name:        "request_puzzle_hint",
+		Title:       "Request Puzzle Hint",
+		Description: "Request an author-enabled hint for a puzzle in the current location.",
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input puzzleInput) (*mcp.CallToolResult, game.ActionResult, error) {
+		verbosity, err := resolveVerbosity(engine, input.GameID, input.Verbosity)
+		if err != nil {
+			return nil, game.ActionResult{}, err
+		}
+		result, err := engine.RequestPuzzleHint(input.GameID, input.PuzzleID, verbosity)
 		if result.ActionNumber > 0 {
 			handler.recordUIAction(result)
 		}
@@ -779,7 +854,7 @@ func (s *Server) recordUIAction(result game.ActionResult) {
 }
 
 func (s *Server) Run(ctx context.Context) error {
-	return s.Server.Run(ctx, &mcp.StdioTransport{})
+	return s.Server.Run(ctx, &mcp.StdioTransport{MaxLineLength: MaxHTTPRequestBytes})
 }
 
 func addResourceTemplate(server *mcp.Server, engine *game.Engine, kind, name, title, description string, project func(game.GameContext) any) {

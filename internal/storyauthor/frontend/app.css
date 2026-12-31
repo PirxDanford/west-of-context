@@ -8,6 +8,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body { margin: 0; min-width: 760px; min-height: 100vh; }
 
@@ -26,6 +27,20 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   outline-offset: 2px;
 }
 button:disabled { opacity: .48; cursor: default; }
+dialog {
+  max-width: min(760px, 90vw);
+  max-height: 85vh;
+  border: 1px solid #465751;
+  border-radius: 10px;
+  background: #141e1b;
+  color: inherit;
+  padding: 24px;
+}
+dialog::backdrop { background: #000a; }
+dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.5; }
+#readme[open] { display: flex; flex-direction: column; width: min(760px, 90vw); }
+#readmeText { overflow: auto; min-height: 0; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 .primary { background: #c6dfaa; border-color: #c6dfaa; color: #172019; font-weight: 650; }
 .primary:hover:not(:disabled) { background: #d7edbd; }
 
@@ -64,6 +79,8 @@ main { padding: 24px 26px; }
 .map-node.selected rect { fill: #344b3f; stroke: #c6dfaa; stroke-width: 2.5; }
 .map-node text { fill: #edf2ee; font-size: 13px; pointer-events: none; }
 .map-node { cursor: pointer; }
+.map-node:focus-visible { outline: none; }
+.map-node:focus-visible rect { stroke: #c6dfaa; stroke-width: 3; }
 .scene-list-viewport { max-height: 420px; overflow: auto; margin-top: 12px; }
 .scene-list { display: grid; gap: 7px; }
 .scene-row { display: flex; align-items: center; gap: 8px; }

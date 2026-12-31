@@ -19,8 +19,10 @@
       <button id="saveStory" type="button" disabled>Save</button>
       <button id="exportStory" type="button" disabled>Export</button>
       <button id="installStory" class="primary" type="button" disabled>Add to game</button>
+      <button id="previewStory" type="button" disabled>Preview scene</button>
       <button id="playtestStory" type="button" disabled>Playtest</button>
-      <button id="copyAuthoringGuide" type="button">Copy AI guide</button>
+      <button id="openAuthoringGuide" type="button">AI authoring help</button>
+      <button id="openReadme" type="button">Readme</button>
     </nav>
   </header>
 
@@ -48,7 +50,7 @@
           </div>
         </div>
         <div class="story-map-viewport">
-          <svg id="storyMap" class="story-map" role="img" aria-label="Map of story scenes and exits"></svg>
+          <svg id="storyMap" class="story-map" role="group" aria-label="Map of story scenes and exits"></svg>
         </div>
       </aside>
 
@@ -68,6 +70,28 @@
     <section id="validation" class="validation" aria-live="polite" hidden></section>
     <p id="libraryPath" class="library-path"></p>
   </main>
+  <dialog id="authoringGuide" aria-labelledby="authoringGuideTitle">
+    <h2 id="authoringGuideTitle">AI authoring help</h2>
+    <p>Copy these instructions into your own AI tool. Review and validate its work in the authoring app.</p>
+    <pre id="authoringGuideText"></pre>
+    <div class="dialog-actions">
+      <button id="copyAuthoringGuide" type="button">Copy instructions</button>
+      <button id="closeAuthoringGuide" type="button">Close</button>
+    </div>
+  </dialog>
+  <dialog id="readme" aria-labelledby="readmeTitle">
+    <h2 id="readmeTitle">West of Context readme</h2>
+    <pre id="readmeText" tabindex="0"></pre>
+    <div class="dialog-actions">
+      <button id="closeReadme" type="button">Close</button>
+    </div>
+  </dialog>
+  <dialog id="scenePreview" aria-labelledby="scenePreviewTitle">
+    <h2 id="scenePreviewTitle">Scene preview</h2>
+    <p class="muted">Draft preview only. Use Playtest to try engine actions and conditions.</p>
+    <div id="scenePreviewContent"></div>
+    <div class="dialog-actions"><button id="closeScenePreview" type="button">Close</button></div>
+  </dialog>
   <input id="assetPicker" type="file" accept="image/png,image/jpeg" multiple hidden>
   <script src="app.js"></script>
 </body>

@@ -1,6 +1,7 @@
 package gameui
 
 import (
+	"bufio"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -20,12 +22,12 @@ type replayEncoderJob struct {
 	FPS             uint32               `json:"fps"`
 	AudioSampleRate uint32               `json:"audio_sample_rate"`
 	AudioChannels   uint16               `json:"audio_channels"`
+	AudioPCMPath    string               `json:"audio_pcm_path"`
 	Frames          []replayEncoderFrame `json:"frames"`
 }
 
 type replayEncoderFrame struct {
 	PNGBase64      string `json:"png_base64"`
-	PCMS16LEBase64 string `json:"pcm_s16le_base64"`
 	DurationFrames uint32 `json:"duration_frames"`
 }
 
@@ -36,7 +38,7 @@ type replayPCMPlayback struct {
 	volume float64
 }
 
-func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTimeline, steps []ReplayStep, durations []float64, settings ReplayExportSettings, onProgress func(float64)) error {
+func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTimeline, steps []ReplayStep, durations []float64, settings ReplayExportSettings, frames []string, onProgress func(float64)) error {
 	const fps = 30
 	const sampleRate = 44100
 	const channels = 2
@@ -46,7 +48,16 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 	}
 	defer os.RemoveAll(jobDir)
 
-	tempOutput := filepath.Join(jobDir, "replay.mp4")
+	outputFile, err := os.CreateTemp(filepath.Dir(outputPath), ".west-of-context-replay-INCOMPLETE-*.mp4")
+	if err != nil {
+		return fmt.Errorf("create temporary video at destination: %w", err)
+	}
+	tempOutput := outputFile.Name()
+	if err := outputFile.Close(); err != nil {
+		os.Remove(tempOutput)
+		return fmt.Errorf("close temporary video: %w", err)
+	}
+	defer os.Remove(tempOutput)
 	job := replayEncoderJob{
 		Output:          tempOutput,
 		Width:           replayVideoWidth,
@@ -54,6 +65,29 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 		FPS:             fps,
 		AudioSampleRate: sampleRate,
 		AudioChannels:   channels,
+		AudioPCMPath:    filepath.Join(jobDir, "audio.pcm"),
+	}
+	audioFile, err := os.OpenFile(job.AudioPCMPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("create replay audio: %w", err)
+	}
+	defer audioFile.Close()
+	writeAudio := func(active *replayPCMPlayback, byteCount int64) error {
+		const chunkSize = 256 * 1024
+		for byteCount > 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			size := int64(chunkSize)
+			if byteCount < size {
+				size = byteCount
+			}
+			if _, err := audioFile.Write(nextReplayPCM(active, int(size))); err != nil {
+				return fmt.Errorf("write replay audio: %w", err)
+			}
+			byteCount -= size
+		}
+		return nil
 	}
 	intro, err := renderReplayIntro(timeline, settings)
 	if err != nil {
@@ -63,12 +97,17 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 		const introFrames = fps * 3
 		job.Frames = append(job.Frames, replayEncoderFrame{
 			PNGBase64:      base64.StdEncoding.EncodeToString(intro),
-			PCMS16LEBase64: base64.StdEncoding.EncodeToString(make([]byte, introFrames*sampleRate/fps*channels*2)),
 			DurationFrames: introFrames,
 		})
+		if err := writeAudio(nil, int64(introFrames)*sampleRate/fps*channels*2); err != nil {
+			return err
+		}
 	}
 	var active *replayPCMPlayback
 	for index, step := range steps {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		for _, event := range step.AudioEvents {
 			if event.Kind == "stop_audio" {
 				active = nil
@@ -87,24 +126,27 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 			}
 			active = &replayPCMPlayback{data: pcm, loop: event.Loop, volume: event.Volume * settings.AudioVolume}
 		}
-		frame, err := renderReplayFrame(timeline, step)
-		if err != nil {
-			return err
-		}
 		// One entry per step (not per video frame) keeps the job small; the PCM covers the whole duration.
 		frameCount := int(durations[index] * fps)
 		if frameCount < 1 {
-			continue
+			frameCount = 1
 		}
-		pcm := nextReplayPCM(active, frameCount*(sampleRate/fps)*channels*2)
+		if err := writeAudio(active, int64(frameCount)*(sampleRate/fps)*channels*2); err != nil {
+			return err
+		}
 		job.Frames = append(job.Frames, replayEncoderFrame{
-			PNGBase64:      base64.StdEncoding.EncodeToString(frame),
-			PCMS16LEBase64: base64.StdEncoding.EncodeToString(pcm),
+			PNGBase64:      frames[index],
 			DurationFrames: uint32(frameCount),
 		})
+		if onProgress != nil {
+			onProgress(0.1 * float64(index+1) / float64(len(steps)))
+		}
 	}
 	if len(job.Frames) == 0 {
 		return fmt.Errorf("replay has no frames to export")
+	}
+	if err := audioFile.Close(); err != nil {
+		return fmt.Errorf("close replay audio: %w", err)
 	}
 	jobPath := filepath.Join(jobDir, "job.json")
 	jobData, err := json.Marshal(job)
@@ -113,6 +155,9 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 	}
 	if err := os.WriteFile(jobPath, jobData, 0o600); err != nil {
 		return fmt.Errorf("write replay job: %w", err)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	helper := replayEncoderPath()
 	if helper == "" {
@@ -123,11 +168,38 @@ func encodeReplayMP4(ctx context.Context, outputPath string, timeline ReplayTime
 	}
 	command := exec.CommandContext(ctx, helper, jobPath)
 	command.Stderr = os.Stderr
-	if output, err := command.Output(); err != nil {
+	stdout, err := command.StdoutPipe()
+	if err != nil {
+		return fmt.Errorf("open replay encoder output: %w", err)
+	}
+	if err := command.Start(); err != nil {
+		return fmt.Errorf("start replay encoder: %w", err)
+	}
+	scanner := bufio.NewScanner(stdout)
+	var progressErr error
+	for scanner.Scan() {
+		value, err := strconv.ParseFloat(scanner.Text(), 64)
+		if err != nil || !(value >= 0 && value <= 1) {
+			progressErr = fmt.Errorf("replay encoder returned invalid progress")
+		} else if onProgress != nil {
+			onProgress(0.1 + 0.89*value)
+		}
+	}
+	scanErr := scanner.Err()
+	if err := command.Wait(); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return fmt.Errorf("Rust replay encoder failed: %w (%s)", err, strings.TrimSpace(string(output)))
+		return fmt.Errorf("Rust replay encoder failed: %w", err)
+	}
+	if scanErr != nil {
+		return fmt.Errorf("read replay encoder progress: %w", scanErr)
+	}
+	if progressErr != nil {
+		return progressErr
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if err := os.Rename(tempOutput, outputPath); err != nil {
 		return fmt.Errorf("move completed video to destination: %w", err)

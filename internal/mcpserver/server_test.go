@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
@@ -19,6 +20,33 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
+func TestMCPPuzzleAnswersDoNotExposeSolutions(t *testing.T) {
+	story := testStory()
+	location := story.Locations[story.StartLocation]
+	location.Puzzles = []game.Puzzle{{
+		ID: "riddle", Prompt: "Choose.", Choices: []string{"moon", "sun"}, AcceptedAnswers: []string{"sun"},
+		SuccessOutcome: "Correct door opens.", FailureOutcome: "Nothing happens.",
+		Hint: "Look up.", HintTrigger: "request",
+	}}
+	story.Locations[story.StartLocation] = location
+	engine := game.NewEngine("1.4.0")
+	session := connectTestClient(t, New(engine, "1.4.0", map[string]game.Storyline{"demo": story}))
+	started := callTool[game.GameSummary](t, session, "start_game", map[string]any{"story_id": "demo"})
+	state := callTool[game.GameContext](t, session, "get_game_context", map[string]any{"game_id": started.ID})
+	raw, err := json.Marshal(state)
+	if err != nil || strings.Contains(string(raw), "accepted_answers") || strings.Contains(string(raw), "Look up.") {
+		t.Fatalf("puzzle context leaks answer metadata or hint: %s (%v)", raw, err)
+	}
+	hint := callTool[game.ActionResult](t, session, "request_puzzle_hint", map[string]any{"game_id": started.ID, "puzzle_id": "riddle"})
+	if hint.Outcome != "Look up." {
+		t.Fatalf("hint = %#v", hint)
+	}
+	answer := callTool[game.ActionResult](t, session, "answer_puzzle", map[string]any{"game_id": started.ID, "puzzle_id": "riddle", "answer": " SUN "})
+	if !strings.HasPrefix(answer.Outcome, "Correct.") {
+		t.Fatalf("answer = %#v", answer)
+	}
+}
+
 func TestMCPToolsStartGameMoveAndReadContextAndHistory(t *testing.T) {
 	engine := game.NewEngine("1.4.0")
 	server := New(engine, "0.3.0", map[string]game.Storyline{"demo": testStory()})
@@ -31,7 +59,7 @@ func TestMCPToolsStartGameMoveAndReadContextAndHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListTools() error = %v", err)
 	}
-	for _, name := range []string{"start_game", "list_games", "get_storyline_presentation_profiles", "get_game_context", "get_game_options", "set_game_options", "save_game", "load_game", "move", "interact", "take_item", "talk", "use_item", "list_game_actions", "get_game_action", "list_game_media", "get_game_media"} {
+	for _, name := range []string{"start_game", "list_games", "get_storyline_presentation_profiles", "get_game_context", "get_game_options", "set_game_options", "save_game", "load_game", "move", "interact", "take_item", "talk", "use_item", "answer_puzzle", "request_puzzle_hint", "list_game_actions", "get_game_action", "list_game_media", "get_game_media"} {
 		if !hasTool(tools.Tools, name) {
 			t.Errorf("MCP server did not advertise tool %q", name)
 		}
@@ -377,6 +405,9 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	storyIDs := make(map[string]bool, len(listed.Stories))
 	for _, story := range listed.Stories {
 		storyIDs[story.ID] = true
+		if story.ContentAdvisory.Status != "unrated" {
+			t.Errorf("unassessed built-in story advisory = %#v", story.ContentAdvisory)
+		}
 	}
 	if len(listed.Stories) != 4 || !storyIDs[storylib.DefaultDemoStoryID] || !storyIDs[storylib.DefaultStoryID] || !storyIDs[storylib.DecayOrbitStoryID] || !storyIDs[storylib.DawnbellStoryID] || len(listed.Unavailable) != 0 {
 		t.Fatalf("list_storylines result = %#v", listed)
@@ -386,7 +417,8 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	source := map[string]any{
 		"manifest": map[string]any{
 			"format_version": "1.0.0", "story_id": storyID, "story_version": "1.0.0",
-			"title": "Imported Test", "language": "en", "minimum_game_version": "1.0.0",
+			"title": "Imported Test", "language": "en", "minimum_game_version": game.CurrentGameVersion,
+			"age_assessments": []map[string]string{{"system": "pegi", "level": "12"}},
 		},
 		"story": map[string]any{
 			"id": storyID, "version": "1.0.0", "title": "Imported Test", "start_location": "room",
@@ -409,6 +441,16 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	if !installed.Valid || installed.Story == nil || installed.Story.ID != storyID {
 		t.Fatalf("install_storyline result = %#v", installed)
 	}
+	listed = callTool[storylib.ListResult](t, clientSession, "list_storylines", map[string]any{})
+	var advisory *storylib.ContentAdvisory
+	for _, story := range listed.Stories {
+		if story.ID == storyID {
+			advisory = &story.ContentAdvisory
+		}
+	}
+	if advisory == nil || advisory.Status != "author_assessed" || len(advisory.Assessments) != 1 || advisory.Assessments[0].System != "pegi" {
+		t.Fatalf("listed story advisory = %#v", advisory)
+	}
 	if ui.Snapshot().StorylineCount != 5 {
 		t.Fatalf("UI storyline count after install = %d, want 5", ui.Snapshot().StorylineCount)
 	}
@@ -416,10 +458,33 @@ func TestMCPStorylineLibraryPreviewInstallStartAndRemove(t *testing.T) {
 	if err != nil || !duplicate.IsError {
 		t.Fatalf("duplicate install_storyline = (%v, %v), want replacement opt-in error", duplicate, err)
 	}
-	started := callTool[game.GameSummary](t, clientSession, "start_game", map[string]any{"story_id": storyID})
+	started := callTool[startGameResult](t, clientSession, "start_game", map[string]any{"story_id": storyID})
 	if started.ID == "" || started.StoryID != storyID {
 		t.Fatalf("start_game result = %#v", started)
 	}
+	if started.ContentAdvisory.Status != "author_assessed" || len(started.ContentAdvisory.Assessments) != 1 {
+		t.Fatalf("start_game advisory = %#v", started.ContentAdvisory)
+	}
+	source["manifest"].(map[string]any)["story_version"] = "2.0.0"
+	source["story"].(map[string]any)["version"] = "2.0.0"
+	secondVersion, err := json.Marshal(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	callTool[storyImportPreview](t, clientSession, "install_storyline", map[string]any{"source_json": string(secondVersion)})
+	latest := callTool[game.GameSummary](t, clientSession, "start_game", map[string]any{"story_id": storyID})
+	if latest.StoryVersion != "2.0.0" {
+		t.Fatalf("default start selected version %q, want 2.0.0", latest.StoryVersion)
+	}
+	older := callTool[game.GameSummary](t, clientSession, "start_game", map[string]any{"story_id": storyID, "story_version": "1.0.0"})
+	if older.StoryVersion != "1.0.0" {
+		t.Fatalf("explicit start selected version %q, want 1.0.0", older.StoryVersion)
+	}
+	ambiguous, err := clientSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "remove_storyline", Arguments: map[string]any{"story_id": storyID}})
+	if err != nil || !ambiguous.IsError {
+		t.Fatalf("ambiguous remove = (%v, %v), want tool error", ambiguous, err)
+	}
+	callTool[storyRemovalResult](t, clientSession, "remove_storyline", map[string]any{"story_id": storyID, "story_version": "2.0.0"})
 	removed := callTool[storyRemovalResult](t, clientSession, "remove_storyline", map[string]any{"story_id": storyID})
 	if !removed.Removed || removed.StoryID != storyID {
 		t.Fatalf("remove_storyline result = %#v", removed)
@@ -481,6 +546,19 @@ func TestMCPStartGameSelectsAuthoredPresentationProfile(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(errorText.Text), &payload); err != nil || payload.SuggestedCorrection == "" {
 		t.Fatalf("invalid profile error payload = %q, error = %v", errorText.Text, err)
+	}
+}
+
+func TestSceneImageAcceptsMaximumBase64Size(t *testing.T) {
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	data := make([]byte, maxSceneImageBytes)
+	copy(data, encoded.Bytes())
+	loaded, _, _, _, err := loadSceneImage(displayGameImageInput{ImageBase64: base64.StdEncoding.EncodeToString(data)})
+	if err != nil || len(loaded) != maxSceneImageBytes {
+		t.Fatalf("loadSceneImage(maximum-size image) length = %d, error = %v", len(loaded), err)
 	}
 }
 
@@ -569,6 +647,62 @@ func TestMCPDisplaysClientImageFromPath(t *testing.T) {
 		if err != nil || !result.IsError {
 			t.Fatalf("display_game_image(%s) = (%#v, %v), want tool error", name, result, err)
 		}
+	}
+}
+
+func TestHTTPTransportStoryAndImagePermissions(t *testing.T) {
+	for _, local := range []bool{true, false} {
+		t.Run(fmt.Sprintf("local=%t", local), func(t *testing.T) {
+			engine := game.NewEngine(game.CurrentGameVersion)
+			library, err := storylib.New(t.TempDir(), game.CurrentGameVersion)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ui := gameui.NewController()
+			session := connectTestClient(t, NewHTTPWithLibrary(engine, game.CurrentGameVersion, library, ui, local))
+			tools, err := session.ListTools(context.Background(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !hasTool(tools.Tools, "list_storylines") {
+				t.Fatal("HTTP client cannot list storylines")
+			}
+			for _, name := range []string{"preview_story_import", "install_storyline", "remove_storyline"} {
+				if hasTool(tools.Tools, name) {
+					t.Errorf("HTTP client can access stdio-only tool %q", name)
+				}
+			}
+			started, err := engine.StartGame(testStory())
+			if err != nil {
+				t.Fatal(err)
+			}
+			image := testPNG(t)
+			path := filepath.Join(t.TempDir(), "scene.png")
+			if err := os.WriteFile(path, image, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			result, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+				Name: "display_game_image",
+				Arguments: map[string]any{
+					"game_id": started.ID, "state_revision": started.StateRevision, "image_path": path,
+				},
+			})
+			if err != nil || result.IsError == local {
+				t.Fatalf("path display = (%#v, %v), local = %t", result, err, local)
+			}
+			if !local {
+				if _, ok := ui.GetSceneImage(started.ID); ok {
+					t.Fatal("rejected remote path displayed an image")
+				}
+			}
+			info := callTool[displayGameImageInfo](t, session, "display_game_image", map[string]any{
+				"game_id": started.ID, "state_revision": started.StateRevision,
+				"image_base64": base64.StdEncoding.EncodeToString(image),
+			})
+			if !info.Displayed {
+				t.Fatal("base64 image was not displayed")
+			}
+		})
 	}
 }
 

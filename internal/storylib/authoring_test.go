@@ -8,7 +8,11 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/PirxDanford/west-of-context/internal/game"
 )
 
 func TestPackageDocumentOpenValidateExportAndInstall(t *testing.T) {
@@ -19,7 +23,7 @@ func TestPackageDocumentOpenValidateExportAndInstall(t *testing.T) {
 	if _, err := sourceLibrary.Install(testSourceJSON(t), nil, false); err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	packagePath := filepath.Join(sourceLibrary.Root(), testStoryID+PackageExtension)
+	packagePath := installedTestPackage(sourceLibrary)
 
 	document, err := sourceLibrary.OpenPackageFile(packagePath)
 	if err != nil {
@@ -83,6 +87,141 @@ func TestPackageDocumentOpenValidateExportAndInstall(t *testing.T) {
 	}
 }
 
+func TestAgeAssessmentsRoundTripAndUnratedDefault(t *testing.T) {
+	library, err := New(t.TempDir(), "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	unrated := library.List().Stories[0].ContentAdvisory
+	if unrated.Status != "unrated" || !strings.Contains(unrated.Message, "treat as mature") {
+		t.Fatalf("unrated advisory = %#v", unrated)
+	}
+	document, err := library.OpenPackageFile(installedTestPackage(library))
+	if err != nil {
+		t.Fatal(err)
+	}
+	document.Manifest.AgeAssessments = []AgeAssessment{
+		{System: "custom", Level: "19"},
+		{System: "pegi", Level: "12"},
+		{System: "esrb", Level: "T"},
+	}
+	filename := filepath.Join(t.TempDir(), "rated.wocstory")
+	exported, err := library.ExportPackageFile(filename, document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exported.ContentAdvisory.Status != "author_assessed" || len(exported.ContentAdvisory.Assessments) != 3 {
+		t.Fatalf("export advisory = %#v", exported.ContentAdvisory)
+	}
+	opened, err := library.OpenPackageFile(filename)
+	if err != nil || !reflect.DeepEqual(opened.Manifest.AgeAssessments, document.Manifest.AgeAssessments) {
+		t.Fatalf("opened assessments = %#v, error = %v", opened.Manifest.AgeAssessments, err)
+	}
+	target, err := New(t.TempDir(), "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := target.InstallPackageFile(filename, false); err != nil {
+		t.Fatal(err)
+	}
+	listed := target.List().Stories[0].ContentAdvisory
+	if !reflect.DeepEqual(listed, exported.ContentAdvisory) || !strings.Contains(listed.Message, "not official") {
+		t.Fatalf("listed advisory = %#v, want %#v", listed, exported.ContentAdvisory)
+	}
+}
+
+func TestAgeAssessmentsRejectInvalidSourceAndPackages(t *testing.T) {
+	library, err := New(t.TempDir(), "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	document, err := library.OpenPackageFile(installedTestPackage(library))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, assessments := range [][]AgeAssessment{
+		{{System: "unknown", Level: "3"}},
+		{{System: "pegi", Level: "10"}},
+		{{System: "custom", Level: "-1"}},
+		{{System: "custom", Level: "121"}},
+		{{System: "usk", Level: "6"}},
+		{{System: "fsk", Level: "6"}},
+		{{System: "grac", Level: "12"}},
+		{{System: "pegi", Level: "7"}, {System: "pegi", Level: "12"}},
+	} {
+		document.Manifest.AgeAssessments = assessments
+		if _, issues := library.ValidateDocument(document); len(issues) == 0 {
+			t.Errorf("ValidateDocument accepted assessments %#v", assessments)
+		}
+		data, issues := makePackage(document.Manifest, document.Story, nil)
+		if len(issues) != 0 {
+			t.Fatalf("makePackage() issues = %#v", issues)
+		}
+		filename := filepath.Join(t.TempDir(), "invalid.wocstory")
+		if err := os.WriteFile(filename, data, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := library.OpenPackageFile(filename); err == nil {
+			t.Errorf("OpenPackageFile accepted assessments %#v", assessments)
+		}
+	}
+}
+
+func TestPuzzleRequiresStorySchema12(t *testing.T) {
+	library, err := New(t.TempDir(), "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
+		t.Fatal(err)
+	}
+	document, err := library.OpenPackageFile(installedTestPackage(library))
+	if err != nil {
+		t.Fatal(err)
+	}
+	locationID := document.Story.StartLocation
+	location := document.Story.Locations[locationID]
+	location.Puzzles = []game.Puzzle{{
+		ID: "riddle", Prompt: "Answer?", AcceptedAnswers: []string{"yes"},
+		SuccessOutcome: "Right.", FailureOutcome: "Wrong.",
+	}}
+	document.Story.Locations[locationID] = location
+	document.Manifest.StoryFormatVersion = "1.1.0"
+	if _, issues := library.ValidateDocument(document); len(issues) == 0 {
+		t.Fatal("schema 1.1.0 accepted puzzle fields")
+	}
+	document.Manifest.StoryFormatVersion = "1.2.0"
+	if _, issues := library.ValidateDocument(document); len(issues) != 0 {
+		t.Fatalf("schema 1.2.0 rejected puzzle: %#v", issues)
+	}
+	filename := filepath.Join(t.TempDir(), "puzzle.wocstory")
+	if _, err := library.ExportPackageFile(filename, document); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := library.InstallPackageFile(filename, true); err != nil {
+		t.Fatal(err)
+	}
+	installed, err := library.Get(document.Story.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := game.NewEngine("1.0.0")
+	started, err := engine.StartGame(installed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := engine.AnswerPuzzle(started.ID, "riddle", " YES ", game.VerbosityNormal)
+	if err != nil || !strings.HasPrefix(result.Outcome, "Correct.") {
+		t.Fatalf("answer from installed puzzle = %#v, %v", result, err)
+	}
+}
+
 func TestBuildPackageValidatesEditedDocument(t *testing.T) {
 	library, err := New(t.TempDir(), "1.0.0")
 	if err != nil {
@@ -91,7 +230,7 @@ func TestBuildPackageValidatesEditedDocument(t *testing.T) {
 	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	document, err := library.OpenPackageFile(filepath.Join(library.Root(), testStoryID+PackageExtension))
+	document, err := library.OpenPackageFile(installedTestPackage(library))
 	if err != nil {
 		t.Fatalf("OpenPackageFile() error = %v", err)
 	}
@@ -114,7 +253,7 @@ func TestOpenPackageFileAcceptsDescriptiveFilename(t *testing.T) {
 	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	sourcePath := filepath.Join(library.Root(), testStoryID+PackageExtension)
+	sourcePath := installedTestPackage(library)
 	wrongPath := filepath.Join(t.TempDir(), "story.wocstory")
 	data, err := os.ReadFile(sourcePath)
 	if err != nil {
@@ -182,7 +321,7 @@ func TestPackageDocumentPreservesAssets(t *testing.T) {
 	if _, err := library.Install(testSourceJSON(t), nil, false); err != nil {
 		t.Fatalf("Install() error = %v", err)
 	}
-	document, err := library.OpenPackageFile(filepath.Join(library.Root(), testStoryID+PackageExtension))
+	document, err := library.OpenPackageFile(installedTestPackage(library))
 	if err != nil {
 		t.Fatalf("OpenPackageFile() error = %v", err)
 	}

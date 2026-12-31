@@ -2,9 +2,8 @@ package storylib
 
 import (
 	"embed"
-	"errors"
-	"os"
-	"path/filepath"
+	"encoding/json"
+	"fmt"
 )
 
 const DefaultStoryID = "8c6db9f2-3c29-4f45-9b66-5c62559c94e1"
@@ -26,15 +25,25 @@ func (l *Library) SeedDefault() error {
 		{storyID: DawnbellStoryID, name: "defaults/dawnbell-of-ysmere.json"},
 	}
 	for _, entry := range defaults {
-		path := filepath.Join(l.root, entry.storyID+PackageExtension)
-		if _, err := os.Lstat(path); err == nil {
-			continue
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
 		source, err := defaultStories.ReadFile(entry.name)
 		if err != nil {
 			return err
+		}
+		var document struct {
+			Manifest Manifest `json:"manifest"`
+		}
+		if err := json.Unmarshal(source, &document); err != nil {
+			return fmt.Errorf("read built-in story %s: %w", entry.name, err)
+		}
+		if document.Manifest.StoryID != entry.storyID || document.Manifest.StoryVersion == "" {
+			return fmt.Errorf("built-in story %s has an invalid identity or missing version", entry.name)
+		}
+		matches, err := l.matchingPackages(entry.storyID, document.Manifest.StoryVersion)
+		if err != nil {
+			return err
+		}
+		if len(matches) != 0 {
+			continue
 		}
 		if _, err := l.Install(string(source), nil, false); err != nil {
 			return err

@@ -97,15 +97,17 @@ func NewPackageDocument(template Template, gameVersion string) (storylib.Package
 		story.Title = "Items and Checks Story"
 		story.Inventory = []string{"brass_token"}
 		story.Character = game.CharacterSheet{Name: "Traveler", Attributes: map[string]int{"craft": 2}}
+		story.QuestFlags = map[string]bool{"door_open": false}
 		story.Locations = map[string]game.Location{
 			"start": {
 				ID: "start", Name: "The Sealed Door", Description: "A sealed door has a narrow slot shaped like a brass token.",
-				Exits: map[string]string{"north": "beyond"},
+				Exits:            map[string]string{"north": "beyond"},
+				ExitRequirements: map[string][]string{"north": {"door_open"}},
 				Entities: []game.Entity{{
 					ID: "sealed_door", Name: "The Sealed Door", Visible: true,
 					Description: "The lock is stiff. A careful hand may be able to turn it.",
 					ItemUses: []game.ItemUse{{
-						Item: "brass_token", Outcome: "The token turns in the lock, and the door opens.",
+						Item: "brass_token", Outcome: "The token turns in the lock, and the door opens.", QuestFlag: "door_open",
 						FailureOutcome: "The token slips before the lock turns. You can try again.",
 						Check: &game.CheckSpec{
 							RuleID: "turn_sealed_door", DiceSides: []uint32{20},

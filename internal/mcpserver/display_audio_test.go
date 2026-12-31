@@ -16,6 +16,15 @@ func TestDecodeGameAudioAcceptsSupportedMIMETypes(t *testing.T) {
 	}
 }
 
+func TestDecodeGameAudioAcceptsMaximumSize(t *testing.T) {
+	data := make([]byte, maxGameAudioBytes)
+	encoded := base64.StdEncoding.EncodeToString(data)
+	decoded, err := decodeGameAudio("audio/wav", encoded)
+	if err != nil || len(decoded) != maxGameAudioBytes {
+		t.Fatalf("decodeGameAudio(maximum-size audio) length = %d, error = %v", len(decoded), err)
+	}
+}
+
 func TestDecodeGameAudioRejectsUnsupportedAndOversizedInput(t *testing.T) {
 	encoded := base64.StdEncoding.EncodeToString([]byte("audio bytes"))
 	if _, err := decodeGameAudio("audio/aac", encoded); err == nil || !strings.Contains(err.Error(), "unsupported MIME type") {

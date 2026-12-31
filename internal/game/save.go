@@ -12,12 +12,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/Masterminds/semver/v3"
 )
 
 const (
 	SaveFormatVersion      = "1.0.0"
-	StorylineFormatVersion = "1.1.0"
-	MaxSaveBytes           = 64 << 20
+	StorylineFormatVersion = "1.2.0"
+	MaxSaveBytes           = 128 << 20
 )
 
 var (
@@ -37,6 +39,7 @@ type saveEnvelope struct {
 
 type savePayload struct {
 	Story                        Storyline              `json:"story"`
+	StoryPackage                 []byte                 `json:"story_package,omitempty"`
 	LocationID                   string                 `json:"location_id"`
 	Inventory                    []string               `json:"inventory"`
 	Character                    CharacterSheet         `json:"character"`
@@ -51,6 +54,7 @@ type savePayload struct {
 	PresentationArtifacts        []PresentationArtifact `json:"presentation_artifacts,omitempty"`
 	CollectedPickups             []savedPickup          `json:"collected_pickups,omitempty"`
 	FiredStoryEvents             []string               `json:"fired_story_events,omitempty"`
+	PuzzleProgress               []savedPuzzleProgress  `json:"puzzle_progress,omitempty"`
 	CreatedAt                    string                 `json:"created_at,omitempty"`
 	UpdatedAt                    string                 `json:"updated_at,omitempty"`
 }
@@ -58,6 +62,12 @@ type savePayload struct {
 type savedPickup struct {
 	LocationID string `json:"location_id"`
 	EntityID   string `json:"entity_id"`
+}
+
+type savedPuzzleProgress struct {
+	LocationID string `json:"location_id"`
+	PuzzleID   string `json:"puzzle_id"`
+	PuzzleProgress
 }
 
 // ExportSave serializes one authoritative game snapshot and its structured history.
@@ -69,8 +79,12 @@ func (e *Engine) ExportSave(gameID string) ([]byte, error) {
 	instance.actionMu.Lock()
 	defer instance.actionMu.Unlock()
 	instance.mu.RLock()
+	story := cloneStory(instance.story)
+	storyPackage := story.PackageData
+	story.PackageData = nil
 	payload := savePayload{
-		Story:                        cloneStory(instance.story),
+		Story:                        story,
+		StoryPackage:                 storyPackage,
 		LocationID:                   instance.locationID,
 		Inventory:                    append([]string(nil), instance.inventory...),
 		Character:                    cloneCharacter(instance.character),
@@ -85,6 +99,7 @@ func (e *Engine) ExportSave(gameID string) ([]byte, error) {
 		PresentationArtifacts:        clonePresentationArtifacts(instance.presentationArtifacts),
 		CollectedPickups:             sortedCollectedPickups(instance.collectedPickups),
 		FiredStoryEvents:             sortedTrueMapKeys(instance.firedStoryEvents),
+		PuzzleProgress:               savedPuzzles(instance.puzzleProgress),
 		CreatedAt:                    formatGameTime(instance.createdAt),
 		UpdatedAt:                    formatGameTime(instance.updatedAt),
 	}
@@ -139,8 +154,12 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 		return GameSummary{}, fmt.Errorf("%w: save identity does not match its payload", ErrSaveCorrupt)
 	}
 	payload := envelope.Payload
+	payload.Story.PackageData = payload.StoryPackage
 	if err := ValidateStory(payload.Story); err != nil {
 		return GameSummary{}, fmt.Errorf("%w: embedded story is invalid: %v", ErrSaveCorrupt, err)
+	}
+	if err := validateStoryPackage(payload.Story); err != nil {
+		return GameSummary{}, fmt.Errorf("%w: embedded story package is invalid: %v", ErrSaveCorrupt, err)
 	}
 	if !storyFormatSupportsChecks(envelope.StoryFormatVersion) && storyHasChecks(payload.Story) {
 		return GameSummary{}, fmt.Errorf("%w: embedded story uses checks not supported by its declared format", ErrSaveCorrupt)
@@ -153,6 +172,9 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	}
 	if !storyFormatSupportsAcquisition(envelope.StoryFormatVersion) && storyHasAcquisitionFeatures(payload.Story) {
 		return GameSummary{}, fmt.Errorf("%w: embedded story uses item acquisition features not supported by its declared format", ErrSaveCorrupt)
+	}
+	if !storyFormatSupportsFeature(envelope.StoryFormatVersion, "1.2.0") && storyHasPuzzles(payload.Story) {
+		return GameSummary{}, fmt.Errorf("%w: embedded story uses puzzles not supported by its declared format", ErrSaveCorrupt)
 	}
 	if !saveFormatSupportsProfiles(envelope.FormatVersion) && saveHasPresentationProfileHistory(payload) {
 		return GameSummary{}, fmt.Errorf("%w: save contains profile history not supported by its declared format", ErrSaveCorrupt)
@@ -184,6 +206,10 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	if err != nil {
 		return GameSummary{}, fmt.Errorf("%w: item acquisition state is invalid: %v", ErrSaveCorrupt, err)
 	}
+	puzzles, err := validateSavedPuzzles(payload.Story, payload.PuzzleProgress)
+	if err != nil {
+		return GameSummary{}, fmt.Errorf("%w: puzzle state is invalid: %v", ErrSaveCorrupt, err)
+	}
 	createdAt, createdErr := parseGameTime(payload.CreatedAt)
 	updatedAt, updatedErr := parseGameTime(payload.UpdatedAt)
 	if createdErr != nil || updatedErr != nil {
@@ -207,6 +233,8 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 	for index := range payload.Actions {
 		payload.Actions[index].GameID = localGameID
 	}
+	visited := visitedLocations(payload.Story, payload.Actions)
+	visited[payload.LocationID] = true
 	instance := &gameInstance{
 		id:                           localGameID,
 		gameVersion:                  e.gameVersion,
@@ -215,6 +243,8 @@ func (e *Engine) importSave(data []byte, localGameID string, persist bool) (Game
 		inventory:                    append([]string(nil), payload.Inventory...),
 		collectedPickups:             collectedPickups,
 		firedStoryEvents:             firedStoryEvents,
+		puzzleProgress:               puzzles,
+		visited:                      visited,
 		character:                    cloneCharacter(payload.Character),
 		journal:                      append([]string(nil), payload.Journal...),
 		questFlags:                   cloneBoolMap(payload.QuestFlags),
@@ -327,20 +357,12 @@ func marshalSave(envelope saveEnvelope) ([]byte, error) {
 }
 
 func gameVersionSupportedBy(savedVersion, currentVersion string) bool {
-	saved, savedOK := parseReleaseVersion(savedVersion)
-	current, currentOK := parseReleaseVersion(currentVersion)
-	if !savedOK || !currentOK {
+	saved, savedErr := semver.StrictNewVersion(savedVersion)
+	current, currentErr := semver.StrictNewVersion(currentVersion)
+	if savedErr != nil || currentErr != nil {
 		return false
 	}
-	for index := range saved {
-		if saved[index] < current[index] {
-			return true
-		}
-		if saved[index] > current[index] {
-			return false
-		}
-	}
-	return true
+	return !saved.GreaterThan(current)
 }
 
 func parseReleaseVersion(value string) ([3]uint64, bool) {

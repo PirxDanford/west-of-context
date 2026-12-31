@@ -12,20 +12,21 @@ func RequireBearerToken(token string, next http.Handler) http.Handler {
 
 func RequireBearerTokenFunc(token func() string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		authorization := request.Header.Get("Authorization")
-		if len(authorization) < len("Bearer ") || !strings.EqualFold(authorization[:len("Bearer ")], "Bearer ") {
-			writeUnauthorized(writer)
-			return
-		}
-		currentToken := token()
-		expected := []byte(currentToken)
-		provided := authorization[len("Bearer "):]
-		if currentToken == "" || len(provided) != len(expected) || subtle.ConstantTimeCompare([]byte(provided), expected) != 1 {
+		if !validBearerToken(request, token()) {
 			writeUnauthorized(writer)
 			return
 		}
 		next.ServeHTTP(writer, request)
 	})
+}
+
+func validBearerToken(request *http.Request, token string) bool {
+	authorization := request.Header.Get("Authorization")
+	if len(authorization) < len("Bearer ") || !strings.EqualFold(authorization[:len("Bearer ")], "Bearer ") {
+		return false
+	}
+	provided := authorization[len("Bearer "):]
+	return token != "" && len(provided) == len(token) && subtle.ConstantTimeCompare([]byte(provided), []byte(token)) == 1
 }
 
 func writeUnauthorized(writer http.ResponseWriter) {

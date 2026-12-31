@@ -1,5 +1,5 @@
 const backend = () => window.go?.storyauthor?.Window;
-const state = { document: null, selectedLocation: "", view: "scene", validationTimer: null, dirty: false };
+const state = { document: null, selectedLocation: "", view: "scene", validationTimer: null, validationGeneration: 0, dirty: false, ratingSystems: [] };
 const byId = id => document.getElementById(id);
 const storyEditor = byId("storyEditor");
 
@@ -26,7 +26,7 @@ const checkSchema = objectSchema("Skill check", [
 ]);
 const itemUseSchema = objectSchema("Item use", [
   { ...text("", "Inventory item ID"), key: "item" }, { ...text("", "Success outcome", true, true), key: "outcome" },
-  { type: "optional", label: "Skill check", schema: checkSchema },
+  { type: "optional", label: "Skill check", key: "check", schema: checkSchema },
   { ...text("", "Failure outcome", true, true), key: "failure_outcome" }, text("", "Event ID"),
   { type: "boolean", label: "Consume item", key: "consume", default: false },
   text("", "Journal fact", true, true), text("", "Quest flag"),
@@ -34,6 +34,19 @@ const itemUseSchema = objectSchema("Item use", [
 ]);
 const storyEventSchema = objectSchema("One-time event rewards", [
   { ...stringArray("Item IDs to grant"), key: "grant_items" }
+]);
+const puzzleSchema = objectSchema("Engine-checked puzzle", [
+  text("", "ID"), text("", "Prompt", true, true),
+  { ...stringArray("Choices (optional)"), key: "choices" },
+  { ...stringArray("Accepted answers"), key: "accepted_answers" },
+  text("", "Success outcome", true, true), text("", "Failure outcome", true, true),
+  text("", "Quest flag"), text("", "Journal fact", true, true), text("", "Event ID"),
+  { type: "number", label: "Attempt limit (0 means unlimited)", key: "attempt_limit", default: 0 },
+  text("", "Hint", true, true),
+  { type: "select", label: "Hint trigger", key: "hint_trigger", options: ["", "request", "after_attempts"], default: "" },
+  { type: "number", label: "Failures before automatic hint", key: "hint_after", default: 0 },
+  { type: "number", label: "Failures before closing an exit", key: "close_after", default: 0 },
+  { type: "optional", label: "Exit to permanently close", key: "close_exit", schema: objectSchema("Exit", [text("", "Location"), text("", "Direction")]) }
 ]);
 const entitySchema = objectSchema("Character or object", [
   text("", "ID"), text("", "Name"),
@@ -50,6 +63,7 @@ const locationSchema = objectSchema("Scene", [
   { type: "map", label: "Exit requirements", key: "exit_requirements", value: stringArray("Required quest flags") },
   { ...stringArray("Image asset paths"), key: "asset_paths" },
   { type: "array", label: "Characters and objects", key: "entities", item: entitySchema },
+  { type: "array", label: "Engine-checked puzzles", key: "puzzles", item: puzzleSchema },
   { type: "array", label: "Spatial relations", item: objectSchema("Spatial relation", [text("", "Subject ID"), text("", "Relation"), text("", "Object ID")]) },
   { type: "array", label: "Available perspectives", item: objectSchema("Perspective", [text("", "ID"), text("", "Label"), text("", "Description", true, true)]) }
 ]);
@@ -270,11 +284,96 @@ function renderMap() {
     const location = locations()[id], point = positions.get(id);
     const classes = ["map-node", id === selected ? "selected" : "", linked.has(id) && id !== selected ? "linked" : "", selected && id !== selected && !linked.has(id) ? "dim" : "", id === startId ? "start" : ""].filter(Boolean).join(" ");
     const label = location.name || id;
-    return `<g class="${classes}" data-location="${esc(id)}" transform="translate(${point.x},${point.y})"><rect width="${nodeW}" height="${nodeH}"></rect><text x="14" y="24">${esc(label.length > 24 ? label.slice(0, 23) + "…" : label)}</text><text x="14" y="43" class="map-label">${esc(id.length > 28 ? id.slice(0, 27) + "…" : id)}${id === startId ? " · start" : ""}</text></g>`;
+    return `<g class="${classes}" data-location="${esc(id)}" role="button" tabindex="0" aria-label="${esc(label)}" transform="translate(${point.x},${point.y})"><rect width="${nodeW}" height="${nodeH}"></rect><text x="14" y="24">${esc(label.length > 24 ? label.slice(0, 23) + "…" : label)}</text><text x="14" y="43" class="map-label">${esc(id.length > 28 ? id.slice(0, 27) + "…" : id)}${id === startId ? " · start" : ""}</text></g>`;
   }).join("");
   svg.innerHTML = `<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#4d5f56"></path></marker><marker id="arrow-active" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c6dfaa"></path></marker></defs>${edges.join("")}${activeEdges.join("")}${nodes}`;
-  svg.querySelectorAll("[data-location]").forEach(node => node.addEventListener("click", () => selectLocation(node.dataset.location)));
+  svg.querySelectorAll("[data-location]").forEach(node => {
+    node.addEventListener("click", () => selectLocation(node.dataset.location));
+    node.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        selectLocation(node.dataset.location);
+      }
+    });
+  });
 }
+
+function renderAgeAssessments() {
+  const assessments = state.document.manifest.age_assessments || [];
+  const used = new Set(assessments.map(assessment => assessment.system));
+  const records = assessments.map((assessment, index) => {
+    const system = state.ratingSystems.find(item => item.id === assessment.system);
+    const systemOptions = state.ratingSystems
+      .filter(item => item.id === assessment.system || !used.has(item.id))
+      .map(item => `<option value="${esc(item.id)}" ${item.id === assessment.system ? "selected" : ""}>${esc(item.label)}</option>`).join("");
+    const levelOptions = (system?.levels || []).map(level =>
+      `<option value="${esc(level.value)}" ${level.value === assessment.level ? "selected" : ""}>${esc(level.label)}</option>`
+    ).join("");
+    const levelControl = system?.id === "custom"
+      ? `<input type="number" min="0" max="120" step="1" value="${esc(assessment.level)}" data-assessment-level="${index}">`
+      : `<select data-assessment-level="${index}">${levelOptions}</select>`;
+    return `<div class="record"><div class="record-heading"><strong>Author assessment ${index + 1}</strong><button type="button" class="remove-button" data-remove-assessment="${index}">Remove</button></div>
+      <div class="field-grid">
+        <div class="field"><label>Reference system<select data-assessment-system="${index}">${systemOptions}</select></label></div>
+        <div class="field"><label>Age or category${levelControl}</label></div>
+      </div></div>`;
+  }).join("");
+  return `<section class="section"><div class="section-heading"><h3>Age assessments</h3><button type="button" id="addAssessment" ${used.size >= state.ratingSystems.length ? "disabled" : ""}>Add assessment</button></div>
+    <p class="muted">Unrated stories and unassessed systems must be treated as mature. These are your own assessments, not official ratings; by choosing them you take responsibility for their accuracy. They do not verify age or control AI-generated content.</p>
+    ${records || "<p>Unrated - treat as mature.</p>"}</section>`;
+}
+
+function addAgeAssessment() {
+  const assessments = state.document.manifest.age_assessments ??= [];
+  const system = state.ratingSystems.find(item => !assessments.some(assessment => assessment.system === item.id));
+  if (!system?.levels?.length) {
+    setMessage("No further age reference systems are available.", true);
+    return;
+  }
+  assessments.push({ system: system.id, level: system.default_level || system.levels.at(-1).value });
+  state.dirty = true;
+  renderEditor();
+  scheduleValidation();
+}
+
+function updateAgeAssessment(index, field, value) {
+  const assessments = state.document.manifest.age_assessments;
+  const assessment = assessments?.[index];
+  if (!assessment) {
+    setMessage("Could not update the age assessment.", true);
+    return;
+  }
+  if (field === "system") {
+    const system = state.ratingSystems.find(item => item.id === value);
+    if (!system?.levels?.length || assessments.some((item, i) => i !== index && item.system === value)) {
+      setMessage("Choose an available age reference system.", true);
+      renderEditor();
+      return;
+    }
+    assessment.system = value;
+    assessment.level = system.default_level || system.levels.at(-1).value;
+    state.dirty = true;
+    renderEditor();
+  } else {
+    const system = state.ratingSystems.find(item => item.id === assessment.system);
+    if (!system?.levels.some(level => level.value === value)) {
+      setMessage("Choose a valid age assessment.", true);
+      renderEditor();
+      return;
+    }
+    assessment.level = value;
+    state.dirty = true;
+  }
+  scheduleValidation();
+}
+
+function removeAgeAssessment(index) {
+  state.document.manifest.age_assessments.splice(index, 1);
+  state.dirty = true;
+  renderEditor();
+  scheduleValidation();
+}
+
 function renderEditor() {
   if (!state.document) return;
   normalizeDocument(state.document);
@@ -285,6 +384,7 @@ function renderEditor() {
   byId("saveStory").disabled = false;
   byId("exportStory").disabled = false;
   byId("installStory").disabled = false;
+  byId("previewStory").disabled = false;
   byId("playtestStory").disabled = false;
   const ids = Object.keys(locations()).sort();
   if (!ids.includes(state.selectedLocation)) state.selectedLocation = ids[0] || "";
@@ -319,6 +419,7 @@ function renderEditor() {
   storyEditor.innerHTML = storyView ? `
     <div class="section"><h3>Package details</h3><div class="field-grid">${metadataFields}
       <div class="field wide"><label>Story ID<input type="text" value="${esc(story.id)}" disabled></label></div></div></div>
+    ${renderAgeAssessments()}
     <section class="section"><div class="section-heading"><h3>Story-wide details</h3></div><div class="field-grid">${storyFields}</div></section>
     <section class="section"><div class="section-heading"><h3>Package images</h3><button type="button" id="manageAssets">Add image</button></div>
       ${(state.document.assets || []).map((asset, index) => `<div class="scene-row"><span>${esc(asset.path)} (${esc(asset.mediaType)})</span><button type="button" class="remove-button" data-remove-asset="${index}">Remove</button></div>`).join("")}
@@ -340,6 +441,10 @@ function renderEditor() {
   storyEditor.querySelector("#addAsset")?.addEventListener("click", () => byId("assetPicker").click());
   storyEditor.querySelector("#manageAssets")?.addEventListener("click", () => byId("assetPicker").click());
   storyEditor.querySelectorAll("[data-remove-asset]").forEach(button => button.addEventListener("click", () => removeAsset(Number(button.dataset.removeAsset))));
+  storyEditor.querySelector("#addAssessment")?.addEventListener("click", addAgeAssessment);
+  storyEditor.querySelectorAll("[data-remove-assessment]").forEach(button => button.addEventListener("click", () => removeAgeAssessment(Number(button.dataset.removeAssessment))));
+  storyEditor.querySelectorAll("[data-assessment-system]").forEach(input => input.addEventListener("change", () => updateAgeAssessment(Number(input.dataset.assessmentSystem), "system", input.value)));
+  storyEditor.querySelectorAll("[data-assessment-level]").forEach(input => input.addEventListener("change", () => updateAgeAssessment(Number(input.dataset.assessmentLevel), "level", input.value)));
 }
 
 function toSnake(value) {
@@ -368,7 +473,7 @@ function updateField(event) {
   if (path[0] === "manifest" && path[1] === "title") state.document.story.title = value;
   if (path[0] === "story" && path[1] === "title") state.document.manifest.title = value;
   scheduleValidation();
-  if (path.at(-1) === "exits" || path.includes("exits")) renderMap();
+  if (path.includes("exits") || (path[1] === "locations" && path.at(-1) === "name")) renderMap();
 }
 
 function handleCollectionAction(event) {
@@ -381,6 +486,9 @@ function handleCollectionAction(event) {
       {
         const schema = findSchema(path);
         getAt(state.document, path).push(defaultFor(schema?.type === "array" ? schema.item : schema));
+        if (path[0] === "story" && path[1] === "locations" && path[3] === "puzzles" && path.length === 4) {
+          state.document.manifest.story_format_version = "1.2.0";
+        }
       }
       break;
     case "array-remove":
@@ -420,19 +528,20 @@ function findSchema(path) {
     if (path.length === 4) return schema;
     let current = schema;
     for (let i = 4; i < path.length; i++) {
+      if (current.type === "optional") current = current.schema;
       if (current.type === "array") current = current.item;
       else if (current.type === "map") current = current.value;
-      else if (current.type === "optional") current = current.schema;
       else if (current.type === "object") current = current.fields.find(f => (f.key ?? toSnake(f.label)) === path[i]);
+      if (!current) return null;
     }
     return current;
   }
   let current = path[0] === "story" ? storySchema : metadataSchema;
   for (const part of path.slice(1)) {
+    if (current.type === "optional") current = current.schema;
     if (current.type === "object") current = current.fields.find(field => (field.key ?? toSnake(field.label)) === part);
     else if (current.type === "array") current = current.item;
     else if (current.type === "map") current = current.value;
-    else if (current.type === "optional") current = current.schema;
     if (!current) return null;
   }
   return current;
@@ -447,6 +556,19 @@ function renameMapKey(event) {
   }
   const next = Object.fromEntries(Object.entries(map).map(([key, value]) => [key === oldKey ? newKey : key, value]));
   setAt(state.document, parentPath, next);
+  if (parentPath[0] === "story" && parentPath[1] === "locations" && parentPath[3] === "exits") {
+    const locationID = parentPath[2];
+    const requirements = locations()[locationID].exit_requirements;
+    if (requirements && Object.hasOwn(requirements, oldKey)) {
+      requirements[newKey] = requirements[oldKey];
+      delete requirements[oldKey];
+    }
+    for (const location of Object.values(locations())) {
+      for (const puzzle of location.puzzles || []) {
+        if (puzzle.close_exit?.location === locationID && puzzle.close_exit.direction === oldKey) puzzle.close_exit.direction = newKey;
+      }
+    }
+  }
   state.dirty = true;
   renderEditor();
   scheduleValidation();
@@ -492,6 +614,9 @@ function renameScene(newID) {
   if (state.document.story.start_location === oldID) state.document.story.start_location = newID;
   for (const location of Object.values(locations())) {
     for (const [direction, target] of Object.entries(location.exits || {})) if (target === oldID) location.exits[direction] = newID;
+    for (const puzzle of location.puzzles || []) {
+      if (puzzle.close_exit?.location === oldID) puzzle.close_exit.location = newID;
+    }
   }
   state.selectedLocation = newID; state.view = "scene";
   state.dirty = true;
@@ -555,28 +680,38 @@ async function addAssets(files) {
 
 async function validate() {
   if (!state.document) return;
+  const generation = ++state.validationGeneration;
   try {
     const result = await backend().ValidateStory(state.document);
+    if (generation !== state.validationGeneration) return;
     const panel = byId("validation");
     const badge = byId("validationBadge");
+    const hasClosure = Object.values(state.document.story.locations).some(location => (location.puzzles || []).some(puzzle => puzzle.close_exit));
+    const warning = hasClosure ? "<p>Warning: a puzzle can permanently close a path and may make the story unwinnable. Playtest the affected routes; this warning cannot detect every lockout.</p>" : "";
     if (result.issues?.length) {
       badge.textContent = `${result.issues.length} issue(s)`;
       badge.className = "validation-badge invalid";
       panel.hidden = false;
-      panel.innerHTML = `<strong>Fix these before exporting or installing:</strong><ul>${result.issues.map(issue => `<li><code>${esc(issue.path)}</code> — ${esc(issue.message)} ${issue.suggested_fix ? `<span class="muted">${esc(issue.suggested_fix)}</span>` : ""}</li>`).join("")}</ul>`;
+      panel.innerHTML = `<strong>Fix these before exporting or installing:</strong><ul>${result.issues.map(issue => `<li><code>${esc(issue.path)}</code> — ${esc(issue.message)} ${issue.suggested_fix ? `<span class="muted">${esc(issue.suggested_fix)}</span>` : ""}</li>`).join("")}</ul>${warning}`;
     } else {
       badge.textContent = "Story is valid";
       badge.className = "validation-badge valid";
-      panel.hidden = true;
-      panel.textContent = "";
+      panel.hidden = !warning;
+      panel.innerHTML = warning;
     }
   } catch (error) {
+    if (generation !== state.validationGeneration) return;
+    byId("validationBadge").textContent = "Validation failed";
+    byId("validationBadge").className = "validation-badge invalid";
     setMessage(error.message || "Could not validate this story.", true);
   }
 }
 
 function scheduleValidation() {
   clearTimeout(state.validationTimer);
+  state.validationGeneration++;
+  byId("validationBadge").textContent = "Checking…";
+  byId("validationBadge").className = "validation-badge";
   state.validationTimer = setTimeout(validate, 350);
 }
 
@@ -641,9 +776,10 @@ async function continueLastStory() {
 async function saveStory() {
   try {
     normalizeDocument(state.document);
+    const savedDocument = JSON.stringify(state.document);
     const summary = await backend().SaveStory(state.document);
-    if (!summary?.id) return;
-    state.dirty = false;
+    if (!summary?.story_id) return;
+    if (JSON.stringify(state.document) === savedDocument) state.dirty = false;
     setMessage(`Saved ${summary.title}.`);
     await validate();
   } catch (error) {
@@ -655,8 +791,7 @@ async function exportStory() {
   try {
     normalizeDocument(state.document);
     const summary = await backend().ExportStory(state.document);
-    if (summary?.id) {
-      state.dirty = false;
+    if (summary?.story_id) {
       setMessage(`Exported ${summary.title}.`);
     }
   } catch (error) {
@@ -668,8 +803,8 @@ async function installStory() {
   try {
     normalizeDocument(state.document);
     const list = await backend().GetInstalledStories();
-    const exists = list.stories?.some(story => story.story_id === state.document.story.id);
-    const replace = exists && window.confirm("A story with this ID is already in the game. Replace it?");
+    const exists = list.stories?.some(story => story.story_id === state.document.story.id && story.story_version === state.document.story.version);
+    const replace = exists && window.confirm("This story version is already in the game. Replace it?");
     if (exists && !replace) return;
     const result = await backend().InstallStory(state.document, replace);
     setMessage(`Added ${result.title} to the game.`);
@@ -688,6 +823,42 @@ async function playtestStory() {
   }
 }
 
+function previewScene() {
+  const location = locations()[state.selectedLocation];
+  if (!location) {
+    setMessage("Select a scene to preview.", true);
+    return;
+  }
+  const entities = (location.entities || []).filter(entity => entity.visible);
+  const exits = Object.entries(location.exits || {});
+  byId("scenePreviewContent").innerHTML = `
+    <h3>${esc(location.name || state.selectedLocation)}</h3>
+    <p>${esc(location.description || "No description yet.")}</p>
+    <h3>Visible characters and objects</h3>
+    ${entities.length ? `<ul>${entities.map(entity => `<li><strong>${esc(entity.name)}</strong>: ${esc(entity.description)}</li>`).join("")}</ul>` : "<p>None.</p>"}
+    <h3>Exits</h3>
+    ${exits.length ? `<ul>${exits.map(([direction, target]) => `<li>${esc(direction)} → ${esc(locations()[target]?.name || target)}${location.exit_requirements?.[direction]?.length ? " (conditions apply)" : ""}</li>`).join("")}</ul>` : "<p>None.</p>"}`;
+  byId("scenePreview").showModal();
+}
+
+async function openAuthoringGuide() {
+  try {
+    byId("authoringGuideText").textContent = await backend().GetAuthoringGuide();
+    byId("authoringGuide").showModal();
+  } catch (error) {
+    setMessage(error.message || "Could not load the AI authoring guide.", true);
+  }
+}
+
+async function openReadme() {
+  try {
+    byId("readmeText").textContent = await backend().GetReadme();
+    byId("readme").showModal();
+  } catch (error) {
+    setMessage(error.message || "Could not load the readme.", true);
+  }
+}
+
 async function copyAuthoringGuide() {
   try {
     await backend().CopyAuthoringGuide();
@@ -703,6 +874,7 @@ async function init() {
     return;
   }
   try {
+    state.ratingSystems = await backend().GetAgeRatingSystems();
     startTemplates(await backend().GetTemplates());
     byId("libraryPath").textContent = `Game story library: ${await backend().GetContentRoot()}`;
   } catch (error) {
@@ -712,8 +884,12 @@ async function init() {
     if (state.dirty && !window.confirm("Discard your unsaved changes and start another story?")) return;
     state.document = null;
     state.dirty = false;
+    clearTimeout(state.validationTimer);
+    state.validationGeneration++;
     byId("editor").hidden = true;
     byId("welcome").hidden = false;
+    for (const id of ["saveStory", "exportStory", "installStory", "previewStory", "playtestStory"]) byId(id).disabled = true;
+    byId("validation").hidden = true;
     refreshContinueButton();
   });
   byId("continueLast").addEventListener("click", continueLastStory);
@@ -723,8 +899,14 @@ async function init() {
   byId("saveStory").addEventListener("click", saveStory);
   byId("exportStory").addEventListener("click", exportStory);
   byId("installStory").addEventListener("click", installStory);
+  byId("previewStory").addEventListener("click", previewScene);
   byId("playtestStory").addEventListener("click", playtestStory);
+  byId("openAuthoringGuide").addEventListener("click", openAuthoringGuide);
+  byId("openReadme").addEventListener("click", openReadme);
+  byId("closeReadme").addEventListener("click", () => byId("readme").close());
   byId("copyAuthoringGuide").addEventListener("click", copyAuthoringGuide);
+  byId("closeAuthoringGuide").addEventListener("click", () => byId("authoringGuide").close());
+  byId("closeScenePreview").addEventListener("click", () => byId("scenePreview").close());
   byId("addScene").addEventListener("click", addScene);
   byId("wideMap").addEventListener("click", event => {
     const wide = byId("editor").classList.toggle("map-wide");

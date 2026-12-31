@@ -13,7 +13,6 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -47,18 +46,19 @@ var (
 )
 
 type Manifest struct {
-	FormatVersion      string       `json:"format_version"`
-	StoryFormatVersion string       `json:"story_format_version"`
-	StoryID            string       `json:"story_id"`
-	StoryVersion       string       `json:"story_version"`
-	Title              string       `json:"title"`
-	Language           string       `json:"language"`
-	MinimumGameVersion string       `json:"minimum_game_version"`
-	Author             string       `json:"author,omitempty"`
-	Source             string       `json:"source,omitempty"`
-	Attribution        string       `json:"attribution,omitempty"`
-	License            string       `json:"license,omitempty"`
-	Files              []FileRecord `json:"files"`
+	FormatVersion      string          `json:"format_version"`
+	StoryFormatVersion string          `json:"story_format_version"`
+	StoryID            string          `json:"story_id"`
+	StoryVersion       string          `json:"story_version"`
+	Title              string          `json:"title"`
+	Language           string          `json:"language"`
+	MinimumGameVersion string          `json:"minimum_game_version"`
+	Author             string          `json:"author,omitempty"`
+	Source             string          `json:"source,omitempty"`
+	Attribution        string          `json:"attribution,omitempty"`
+	License            string          `json:"license,omitempty"`
+	AgeAssessments     []AgeAssessment `json:"age_assessments,omitempty"`
+	Files              []FileRecord    `json:"files"`
 }
 
 type FileRecord struct {
@@ -80,12 +80,13 @@ type ValidationIssue struct {
 }
 
 type Summary struct {
-	ID        string `json:"story_id"`
-	Version   string `json:"story_version"`
-	Title     string `json:"title"`
-	Author    string `json:"author,omitempty"`
-	Language  string `json:"language"`
-	Available bool   `json:"available"`
+	ID              string          `json:"story_id"`
+	Version         string          `json:"story_version"`
+	Title           string          `json:"title"`
+	Author          string          `json:"author,omitempty"`
+	Language        string          `json:"language"`
+	Available       bool            `json:"available"`
+	ContentAdvisory ContentAdvisory `json:"content_advisory"`
 }
 
 type Diagnostic struct {
@@ -148,44 +149,56 @@ func DefaultRoot() (string, error) {
 func (l *Library) Root() string { return l.root }
 
 func (l *Library) List() ListResult {
-	entries, err := os.ReadDir(l.root)
-	if err != nil {
-		return ListResult{Stories: []Summary{}, Unavailable: []Diagnostic{{File: "storylines", Issues: []ValidationIssue{{Path: "library", Message: "content root could not be read", SuggestedFix: "check the configured content directory"}}}}}
+	packages, diagnostics := l.scanPackages()
+	result := ListResult{Stories: make([]Summary, 0), Unavailable: append([]Diagnostic{}, diagnostics...)}
+	counts := make(map[string]int)
+	for _, item := range packages {
+		counts[item.manifest.StoryID+"\x00"+item.manifest.StoryVersion]++
 	}
-	result := ListResult{Stories: make([]Summary, 0), Unavailable: make([]Diagnostic, 0)}
-	for _, entry := range entries {
-		if entry.IsDir() || filepath.Ext(entry.Name()) != PackageExtension {
+	for _, item := range packages {
+		manifest := item.manifest
+		if counts[manifest.StoryID+"\x00"+manifest.StoryVersion] > 1 {
+			result.Unavailable = append(result.Unavailable, Diagnostic{File: item.display, Issues: []ValidationIssue{{Path: "package", Message: "duplicate story ID and version", SuggestedFix: "remove or move the duplicate package"}}})
 			continue
 		}
-		if entry.Type()&fs.ModeSymlink != 0 {
-			result.Unavailable = append(result.Unavailable, Diagnostic{File: entry.Name(), Issues: []ValidationIssue{{Path: "package", Message: "symbolic links are not accepted as packages", SuggestedFix: "copy the package file directly into the content root"}}})
-			continue
-		}
-		manifest, _, issues := l.readPackage(filepath.Join(l.root, entry.Name()), entry.Name())
-		if len(issues) != 0 {
-			result.Unavailable = append(result.Unavailable, Diagnostic{File: entry.Name(), Issues: issues})
-			continue
-		}
-		result.Stories = append(result.Stories, Summary{ID: manifest.StoryID, Version: manifest.StoryVersion, Title: manifest.Title, Author: manifest.Author, Language: manifest.Language, Available: true})
+		result.Stories = append(result.Stories, summaryFor(manifest))
 	}
-	sort.Slice(result.Stories, func(i, j int) bool { return result.Stories[i].ID < result.Stories[j].ID })
+	sort.Slice(result.Stories, func(i, j int) bool {
+		if result.Stories[i].ID == result.Stories[j].ID {
+			return versionLess(result.Stories[i].Version, result.Stories[j].Version)
+		}
+		return result.Stories[i].ID < result.Stories[j].ID
+	})
 	sort.Slice(result.Unavailable, func(i, j int) bool { return result.Unavailable[i].File < result.Unavailable[j].File })
 	return result
 }
 
 func (l *Library) Get(storyID string) (game.Storyline, error) {
-	if !storyIDPattern.MatchString(storyID) {
-		return game.Storyline{}, errors.New("story ID must be a lowercase UUID v4")
+	return l.GetVersion(storyID, "")
+}
+
+func (l *Library) GetVersion(storyID, version string) (game.Storyline, error) {
+	story, _, err := l.GetVersionWithSummary(storyID, version)
+	return story, err
+}
+
+func (l *Library) GetVersionWithSummary(storyID, version string) (game.Storyline, Summary, error) {
+	matches, err := l.matchingPackages(storyID, version)
+	if err != nil {
+		return game.Storyline{}, Summary{}, err
 	}
-	filename := storyID + PackageExtension
-	manifest, story, issues := l.readPackage(filepath.Join(l.root, filename), filename)
+	if len(matches) == 0 {
+		return game.Storyline{}, Summary{}, fmt.Errorf("storyline %q version %q is unavailable", storyID, version)
+	}
+	selected := matches[len(matches)-1]
+	manifest, story, issues := l.readPackage(selected.path, filepath.Base(selected.path))
 	if len(issues) != 0 {
-		return game.Storyline{}, fmt.Errorf("storyline %q is unavailable: %s", storyID, issues[0].Message)
+		return game.Storyline{}, Summary{}, fmt.Errorf("storyline %q is unavailable: %s", storyID, issues[0].Message)
 	}
-	if manifest.StoryID != storyID {
-		return game.Storyline{}, errors.New("package identity does not match its story ID")
+	if manifest.StoryID != storyID || manifest.StoryVersion != selected.manifest.StoryVersion {
+		return game.Storyline{}, Summary{}, errors.New("story package changed while loading")
 	}
-	return story, nil
+	return story, summaryFor(manifest), nil
 }
 
 func (l *Library) Preview(sourceJSON string, uploads []AssetInput) (Summary, []ValidationIssue) {
@@ -197,7 +210,7 @@ func (l *Library) Preview(sourceJSON string, uploads []AssetInput) (Summary, []V
 	if len(issues) != 0 {
 		return Summary{}, issues
 	}
-	return Summary{ID: manifest.StoryID, Version: manifest.StoryVersion, Title: manifest.Title, Author: manifest.Author, Language: manifest.Language, Available: true}, nil
+	return summaryFor(manifest), nil
 }
 
 func (l *Library) Install(sourceJSON string, uploads []AssetInput, replace bool) (Summary, error) {
@@ -211,13 +224,35 @@ func (l *Library) Install(sourceJSON string, uploads []AssetInput, replace bool)
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	target := filepath.Join(l.root, manifest.StoryID+PackageExtension)
-	if _, err := os.Lstat(target); err == nil && !replace {
-		return Summary{}, errors.New("story ID is already installed; request explicit replacement")
-	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+	matches, err := l.matchingPackages(manifest.StoryID, manifest.StoryVersion)
+	if err != nil {
+		return Summary{}, err
+	}
+	if len(matches) > 0 && !replace {
+		return Summary{}, errors.New("this story version is already installed; request explicit replacement")
+	}
+	target := filepath.Join(l.root, authorFolder(manifest), DefaultPackageFilename(manifest.Title, manifest.StoryVersion))
+	existingTarget := false
+	samePath := false
+	if len(matches) != 0 {
+		samePath = sameFilesystemPath(matches[0].path, target)
+		if !samePath {
+			return Summary{}, errors.New("this story version already exists under another filename; use a new story version")
+		}
+	}
+	directory, err := l.authorDirectory(manifest)
+	if err != nil {
+		return Summary{}, err
+	}
+	if _, err := os.Lstat(target); err == nil {
+		if !samePath {
+			return Summary{}, errors.New("another file already uses this author, title, and version; rename the story or author")
+		}
+		existingTarget = true
+	} else if !errors.Is(err, os.ErrNotExist) {
 		return Summary{}, fmt.Errorf("inspect existing package: %w", err)
 	}
-	temp, err := os.CreateTemp(l.root, ".install-*.tmp")
+	temp, err := os.CreateTemp(directory, ".install-*.tmp")
 	if err != nil {
 		return Summary{}, fmt.Errorf("create temporary package: %w", err)
 	}
@@ -238,10 +273,16 @@ func (l *Library) Install(sourceJSON string, uploads []AssetInput, replace bool)
 	if err := temp.Close(); err != nil {
 		return Summary{}, fmt.Errorf("close temporary package: %w", err)
 	}
-	if err := os.Rename(tempName, target); err != nil {
-		return Summary{}, fmt.Errorf("install package atomically: %w", err)
+	if existingTarget {
+		if err := os.Rename(tempName, target); err != nil {
+			return Summary{}, fmt.Errorf("replace package atomically: %w", err)
+		}
+	} else {
+		if err := os.Link(tempName, target); err != nil {
+			return Summary{}, fmt.Errorf("install package without overwriting: %w", err)
+		}
 	}
-	return Summary{ID: manifest.StoryID, Version: manifest.StoryVersion, Title: manifest.Title, Author: manifest.Author, Language: manifest.Language, Available: true}, nil
+	return summaryFor(manifest), nil
 }
 
 func (l *Library) InstallDirectory(sourceDir string, replace bool) (Summary, error) {
@@ -320,15 +361,23 @@ func (l *Library) InstallDirectory(sourceDir string, replace bool) (Summary, err
 }
 
 func (l *Library) Remove(storyID string) error {
-	if !storyIDPattern.MatchString(storyID) {
-		return errors.New("story ID must be a lowercase UUID v4")
-	}
+	return l.RemoveVersion(storyID, "")
+}
+
+func (l *Library) RemoveVersion(storyID, version string) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if err := os.Remove(filepath.Join(l.root, storyID+PackageExtension)); err != nil {
+	matches, err := l.matchingPackages(storyID, version)
+	if err != nil {
 		return err
 	}
-	return nil
+	if len(matches) == 0 {
+		return errors.New("story version is not installed")
+	}
+	if len(matches) > 1 {
+		return errors.New("multiple versions are installed; specify which story version to remove")
+	}
+	return os.Remove(matches[0].path)
 }
 
 type ImportError struct {
@@ -373,6 +422,7 @@ func (l *Library) prepare(sourceJSON string, uploads []AssetInput) (Manifest, ga
 	if raw := envelope["manifest"]; len(raw) == 0 || json.Unmarshal(raw, &manifest) != nil {
 		add("manifest", "manifest is missing or malformed", "provide a valid package manifest")
 	}
+	issues = append(issues, validateAgeAssessments(manifest.AgeAssessments)...)
 	var story game.Storyline
 	if raw := envelope["story"]; len(raw) == 0 {
 		add("story", "story data is required", "provide the typed storyline document")
@@ -470,8 +520,11 @@ func (l *Library) prepare(sourceJSON string, uploads []AssetInput) (Manifest, ga
 	if !supportsAcquisitionFields(manifest.StoryFormatVersion) && hasAcquisitionFields(story) {
 		add("story", "item pickup and event rewards require storyline schema 1.1.0 or newer", "upgrade manifest.story_format_version to 1.1.0 or remove the item acquisition fields")
 	}
+	if !supportsPuzzleFields(manifest.StoryFormatVersion) && hasPuzzleFields(story) {
+		add("story", "puzzles require storyline schema 1.2.0 or newer", "upgrade manifest.story_format_version to 1.2.0 or remove the puzzles")
+	}
 	if hasAcquisitionFields(story) && !minimumGameVersionSupportsAcquisition(manifest.MinimumGameVersion) {
-		add("manifest.minimum_game_version", "item pickup and event rewards require game version 1.1.0 or newer", "set minimum_game_version to 1.1.0 or remove the item acquisition fields")
+		add("manifest.minimum_game_version", "item pickup and event rewards require game version 1.0.0-rc.1 or newer", "set minimum_game_version to 1.0.0-rc.1 or remove the item acquisition fields")
 	}
 	manifest.FormatVersion = PackageFormatVersion
 	if strings.TrimSpace(manifest.Title) == "" || strings.TrimSpace(manifest.Title) != manifest.Title {
@@ -544,7 +597,12 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 		add("package is not a regular file within the package size limit")
 		return Manifest{}, game.Storyline{}, issues
 	}
-	reader, err := zip.NewReader(file, info.Size())
+	packageData, err := io.ReadAll(io.LimitReader(file, MaxPackageBytes+1))
+	if err != nil || int64(len(packageData)) != info.Size() {
+		add("package file could not be read completely")
+		return Manifest{}, game.Storyline{}, issues
+	}
+	reader, err := zip.NewReader(bytes.NewReader(packageData), int64(len(packageData)))
 	if err != nil || len(reader.File) > MaxPackageEntries {
 		add("package is not a valid ZIP archive or has too many entries")
 		return Manifest{}, game.Storyline{}, issues
@@ -601,6 +659,7 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 		add("manifest or story data does not match the supported schema")
 		return Manifest{}, game.Storyline{}, issues
 	}
+	issues = append(issues, validateAgeAssessments(manifest.AgeAssessments)...)
 	packageFormatVersion, packageFormatErr := semver.StrictNewVersion(manifest.FormatVersion)
 	if packageFormatErr != nil || packageFormatVersion.Major() != 1 {
 		add("package format major version is unsupported")
@@ -623,8 +682,11 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 	if !supportsAcquisitionFields(manifest.StoryFormatVersion) && hasAcquisitionFields(story) {
 		add("storyline schema does not support item pickup or event rewards")
 	}
+	if !supportsPuzzleFields(manifest.StoryFormatVersion) && hasPuzzleFields(story) {
+		add("storyline schema does not support puzzles")
+	}
 	if hasAcquisitionFields(story) && !minimumGameVersionSupportsAcquisition(manifest.MinimumGameVersion) {
-		add("item pickup or event rewards require minimum game version 1.1.0")
+		add("item pickup or event rewards require minimum game version 1.0.0-rc.1")
 	}
 	if _, err := semver.StrictNewVersion(manifest.StoryVersion); err != nil {
 		add("story version is not valid SemVer")
@@ -707,6 +769,9 @@ func (l *Library) readPackage(filename, displayName string) (Manifest, game.Stor
 	}
 	issues = append(issues, validateStoryFlagTargets(story)...)
 	sort.Slice(issues, func(i, j int) bool { return issues[i].Path < issues[j].Path })
+	if len(issues) == 0 {
+		story.PackageData = packageData
+	}
 	return manifest, story, issues
 }
 
@@ -826,6 +891,20 @@ func supportsAcquisitionFields(formatVersion string) bool {
 	return valid && supported
 }
 
+func supportsPuzzleFields(formatVersion string) bool {
+	supported, valid := versionAtLeast(formatVersion, "1.2.0")
+	return valid && supported
+}
+
+func hasPuzzleFields(story game.Storyline) bool {
+	for _, location := range story.Locations {
+		if len(location.Puzzles) != 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func supportsStoryFormatVersion(formatVersion string) bool {
 	schema, err := semver.StrictNewVersion(formatVersion)
 	if err != nil {
@@ -836,7 +915,7 @@ func supportsStoryFormatVersion(formatVersion string) bool {
 }
 
 func minimumGameVersionSupportsAcquisition(minimumVersion string) bool {
-	supported, valid := versionAtLeast(minimumVersion, "1.1.0")
+	supported, valid := versionAtLeast(minimumVersion, "1.0.0-rc.1")
 	return valid && supported
 }
 

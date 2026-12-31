@@ -1,6 +1,7 @@
 # RFC 0013: Story Authoring Workflow and Tools
 
-Status: Draft  
+Status: Implemented
+
 Author: Project contributors  
 Date: 2026-10-31
 
@@ -54,16 +55,18 @@ The tool must use RFC 0007's story model, validator, and package builder. The `.
 
 When creating a story, the author can start with an empty story or choose a valid `.wocstory` starter: branching, exploration, quest, or items and checks. Each starter can be edited in the app.
 
+The visual map uses automatic layout in the first version; authors cannot manually position scenes. No editor layout metadata is stored in the package or separately. The app includes an AI authoring help screen with a Copy button. Its instructions ship with the app and are reviewed and checked against supported package versions and mechanics as those change.
+
 ### Product requirements
 
 1. **Use `.wocstory` throughout.** Authors create, open, save, import, and export the same package format that the game installs. Do not require a separate project format or manual JSON editing.
 2. **Support the full current story model.** Authors can edit every story feature supported by the game when the authoring app is built.
-3. **Offer two editing views.** Provide guided forms and a visual map of scenes and choices.
+3. **Offer two editing views.** Provide guided forms and an automatically laid-out visual map of scenes and choices.
 4. **Reuse RFC 0007's package pipeline.** Validate and build packages using the same rules as the game.
 5. **Make actions explicit.** Saving, exporting, playtesting, and installing are distinct actions. Do not replace an installed package without clear confirmation.
 6. **Work independently of the game process.** The authoring app can install a validated story even while the game is closed.
 7. **Playtest in the game.** Launch a temporary test game in the main game app; do not modify installed stories or saved games during a test.
-8. **Provide AI authoring guidance without an AI integration.** Authors can copy project-specific instructions into their preferred AI tool to create a dedicated story-authoring agent. The authoring app does not host a model or require a particular AI provider.
+8. **Provide AI authoring guidance without an AI integration.** An in-app help screen lets authors copy project-specific instructions into their preferred AI tool to create a dedicated story-authoring agent. The authoring app does not host a model or require a particular AI provider.
 9. **Offer five starting points.** “New story” offers an empty story and four editable starters: branching, exploration, quest, and items and checks.
 10. **Defer other authoring formats.** The first version opens and exports `.wocstory` packages only.
 
@@ -74,7 +77,7 @@ The first version should let a user without development experience create or ope
 - A new story starts empty or from one of the four starters; an existing `.wocstory` package can be opened and edited.
 - The `.wocstory` package contains the story and its package-local assets and is the file authors share, open, export, and install.
 - Drafts live in an `authoring` folder beside the game's `storylines` and `games` folders (for example `%LOCALAPPDATA%/West of Context/authoring` on Windows). The authoring app opens and saves there by default; `storylines` remains the installed library and is only written by the explicit install action.
-- Exported package filenames should be readable and include the story title and content version (for example, `the-brass-meridian-v1.0.0.wocstory`). The package's stable story ID remains in its manifest; it does not need to be repeated in the filename.
+- Exported package filenames should be readable and include the story title and content version (for example, `the-brass-meridian-v1.1.0.wocstory`). The package's stable story ID remains in its manifest; it does not need to be repeated in the filename.
 - Validation is available before installation and reports actionable field or source paths without requiring authors to inspect implementation internals.
 - Preview and playtesting do not modify an installed package or a running game's immutable story copy.
 - Saving an unchanged story produces a deterministic package, consistent with RFC 0007.
@@ -83,12 +86,22 @@ The first version should let a user without development experience create or ope
 - Playtesting starts a temporary game in the main game app and does not change installed content or a user's saved games.
 - Any story loaded by the authoring app receives the same validation and security treatment as any other package.
 - The authoring app presents useful validation feedback so authors can correct errors in the editor.
-- The authoring app provides copyable instructions for creating an AI story-authoring agent. The instructions describe the current package format, supported story mechanics, validation workflow, and boundaries; they must not imply that unsupported mechanics or arbitrary story code can run. They distinguish the complete authoring map from the locations a player and narrator have discovered during play, and explain explicit item pickup plus once-per-game item grants from supported story events.
+- The authoring app provides copyable instructions for creating an AI story-authoring agent. The instructions describe the current package format, supported story mechanics, validation workflow, and boundaries; they must not imply that unsupported mechanics or arbitrary story code can run. They distinguish the complete authoring map from the locations a player and narrator have discovered during play, explain explicit item pickup and once-per-game item grants, and describe engine-checked puzzles and isolated playtesting.
+- The AI authoring help screen and its instructions ship with the app. Changes to supported story mechanics or package versions include a review of the guide, and automated checks cover its key version and capability claims.
+- The scene map is laid out automatically. The first version does not support manually positioning scenes or store map layout metadata.
 - AI-created content is an editable proposal. It must still be opened and validated as a `.wocstory` package before it can be installed or playtested; the app does not install or replace content as an AI side effect.
 
 ### App and game integration
 
 A separate authoring app uses the shared validation, preview, package generation, and installation operations rather than reimplementing their rules. It opens and exports `.wocstory` packages and can add them to the game's library when the game app is closed. It also offers a copyable, project-specific AI-agent setup guide. Authors choose and use their own AI tool; no AI account, model connection, or automated agent execution is required by the app.
+
+### Implementation and verification
+
+The authoring app is implemented in [`internal/storyauthor`](../../internal/storyauthor), using the shared [`internal/storylib`](../../internal/storylib) package pipeline. Its scene map uses a layered automatic layout, and its bundled AI guide has automated version and capability checks.
+
+The app also embeds the project's current README at build time for offline reading. Story settings let authors optionally provide their own age assessments; absent assessments remain unrated and are treated as mature. The reference systems and package behavior are defined in RFC 0007.
+
+Automated tests cover the starters, package validation and round trips, installation safeguards, frontend actions, and isolated playtest preparation. A Windows desktop smoke test verified editing a branching story, validation feedback, scene preview, AI help, export, and launching the edited story in a temporary game. Native save and installation dialogs were not exercised in that smoke test; the underlying package and installation operations are covered by automated tests.
 
 ## Drawbacks
 
@@ -106,7 +119,7 @@ RFC 0007 discusses Twine/Twee, Ink/Inky, Yarn Spinner, and Storyboarder. Their u
 
 ## Unresolved questions
 
-The product direction is to provide copyable instructions for an author to create a dedicated story-authoring agent in their chosen AI tool, without integrating that tool into the app. Implementation must decide how the guide is presented and maintained so it stays synchronized with supported story mechanics and package versions. The `.wocstory` format remains the user-facing open/export format; whether visual-map layout needs stored editor metadata can be decided during implementation.
+None.
 
 ## Future possibilities
 

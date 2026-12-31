@@ -1,8 +1,13 @@
 # RFC 0010: Session Replay Video Export
 
-Status: Draft  
+Status: Implemented
+
 Author: Project contributors  
 Date: 2026-09-30
+
+Implementation: the app reviews a fixed saved-game snapshot and exports local MP4 using the separate Rust encoder. Replay frames use the same play-view template, styling, and content renderer as the live view, populated only from the saved replay. Scrollable text areas are expanded and the view is fitted into the video frame; details never saved cannot be reconstructed. Packaging and packaged release validation belong to RFC 0012.
+
+On Windows, set `WEST_OF_CONTEXT_NATIVE_REPLAY_TEST=1` and `WEST_OF_CONTEXT_REPLAY_ENCODER` to the built encoder, then run `go test -tags production ./internal/gameui -run ^TestNativeReplayView$ -count=1 -timeout 60s` to exercise the native WebView2-to-MP4 path.
 
 ## Summary
 
@@ -29,6 +34,7 @@ The video is not a complete record of external MCP clients. It must not capture 
 - Keep export local and explicit; never upload or publish automatically.
 - Keep video bytes and export metadata outside the authoritative save and outside telemetry.
 - Ensure exporting never changes game state, action history, save integrity, or state revision.
+- Build and integrate the replay encoder, document how it is located, and validate export without requiring a packaged release.
 
 ### Proposed replay contract
 
@@ -56,7 +62,7 @@ The initial proposal favors no spoiler mode: export only the presentation visibl
 
 ### Relationship to saves and telemetry
 
-RFC 0006 remains the contract for portable saves, complete structured game history, accepted media artifacts, and ordered replay. This RFC defines only an optional video rendering/export of that replay. Video export output is not written back into the game save and is never telemetry. RFC 0009 governs any separately approved, opt-in app telemetry and prohibits collecting exported media or its contents.
+RFC 0006 remains the contract for portable saves, complete structured game history, accepted media artifacts, and ordered replay. This RFC defines only an optional video rendering/export of that replay. Video export output is not written back into the game save and is never telemetry. RFC 0009 proposes on-demand, player-reviewed diagnostic reports and prohibits collecting exported media or its contents.
 
 ## Non-goals
 
@@ -65,6 +71,7 @@ RFC 0006 remains the contract for portable saves, complete structured game histo
 - Reconstructing gameplay by re-executing recorded actions.
 - Automatic upload, publishing, account creation, or cloud storage.
 - Replacing portable save files or action history with a video.
+- Packaging the encoder or validating packaged platform releases; see RFC 0012.
 
 ## Drawbacks
 
@@ -76,7 +83,7 @@ A locally generated video gives players a familiar shareable artifact while pres
 
 ## Unresolved questions
 
-No unresolved questions remain.
+The product choices above are settled. Packaging, packaged accessibility and codec validation, and distribution licensing review are tracked under RFC 0012.
 
 ## Future possibilities
 
@@ -87,5 +94,5 @@ Future versions could offer selectable layouts, captions, chapters, accessibilit
 - [RFC 0005: Scene Descriptor Schema and Rendering Pipeline](0005-scene-descriptor-schema-and-rendering-pipeline.md)
 - [RFC 0006: Save, Load, and Replay](0006-save-load-and-replay.md)
 - [RFC 0008: Game Application Shell and Player Interface](0008-game-application-shell-and-player-interface.md)
-- [RFC 0009: Player-Facing App Telemetry](0009-player-facing-app-telemetry.md)
+- [RFC 0009: Player-Reviewed Diagnostic Reports](0009-player-facing-app-telemetry.md)
 - [RFC 0012: Desktop Platform Support and Release Validation](0012-desktop-platform-support-and-release-validation.md)

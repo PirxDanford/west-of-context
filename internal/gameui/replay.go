@@ -21,8 +21,11 @@ type ReplayEvent struct {
 	ActionNumber  uint64            `json:"actionNumber,omitempty"`
 	StateRevision uint64            `json:"stateRevision"`
 	Outcome       string            `json:"outcome,omitempty"`
+	Command       string            `json:"command,omitempty"`
 	SceneName     string            `json:"sceneName,omitempty"`
 	SceneText     string            `json:"sceneText,omitempty"`
+	SceneEntities []string          `json:"sceneEntities,omitempty"`
+	SceneExits    []string          `json:"sceneExits,omitempty"`
 	Status        game.ActionStatus `json:"status,omitempty"`
 	Sequence      uint64            `json:"sequence,omitempty"`
 	MIMEType      string            `json:"mimeType,omitempty"`
@@ -37,6 +40,9 @@ type ReplayStep struct {
 	Outcome       string            `json:"outcome,omitempty"`
 	SceneName     string            `json:"sceneName,omitempty"`
 	SceneText     string            `json:"sceneText,omitempty"`
+	SceneEntities []string          `json:"sceneEntities,omitempty"`
+	SceneExits    []string          `json:"sceneExits,omitempty"`
+	RecentActions []LiveAction      `json:"recentActions,omitempty"`
 	Status        game.ActionStatus `json:"status,omitempty"`
 	ImageMIMEType string            `json:"imageMimeType,omitempty"`
 	ImageData     []byte            `json:"imageData,omitempty"`
@@ -80,9 +86,25 @@ func BuildReplayTimeline(engine *game.Engine, gameID string) (ReplayTimeline, er
 			break
 		}
 	}
+	initialScene, err := engine.InitialScene(gameID)
+	if err != nil {
+		return ReplayTimeline{}, err
+	}
+	sceneFields := func(scene game.ActionScene) ([]string, []string) {
+		var entities, exits []string
+		for _, entity := range scene.Entities {
+			entities = append(entities, entity.Name)
+		}
+		for _, exit := range scene.Exits {
+			exits = append(exits, formatExit(exit))
+		}
+
+		return entities, exits
+	}
+	initialEntities, initialExits := sceneFields(initialScene)
 	appendArtifacts := func(actionNumber uint64) {
 		for _, artifact := range artifactsByAction[actionNumber] {
-			timeline.Events = append(timeline.Events, ReplayEvent{
+			event := ReplayEvent{
 				Kind:          artifact.Kind,
 				ActionNumber:  artifact.ActionNumber,
 				StateRevision: artifact.StateRevision,
@@ -91,7 +113,14 @@ func BuildReplayTimeline(engine *game.Engine, gameID string) (ReplayTimeline, er
 				Data:          artifact.Data,
 				Loop:          artifact.Loop,
 				Volume:        artifact.Volume,
-			})
+			}
+			if actionNumber == 0 {
+				event.SceneName = initialScene.Name
+				event.SceneText = initialScene.Description
+				event.SceneEntities = initialEntities
+				event.SceneExits = initialExits
+			}
+			timeline.Events = append(timeline.Events, event)
 		}
 	}
 	scenes, err := engine.ListActionScenes(gameID)
@@ -102,16 +131,26 @@ func BuildReplayTimeline(engine *game.Engine, gameID string) (ReplayTimeline, er
 	for _, scene := range scenes {
 		sceneByAction[scene.ActionNumber] = scene
 	}
+	if len(artifactsByAction[0]) == 0 {
+		timeline.Events = append(timeline.Events, ReplayEvent{
+			Kind: "initial", StateRevision: 1, SceneName: initialScene.Name, SceneText: initialScene.Description,
+			SceneEntities: initialEntities, SceneExits: initialExits,
+		})
+	}
 	appendArtifacts(0)
 	for _, action := range actions {
 		scene := sceneByAction[action.ActionNumber]
+		entities, exits := sceneFields(scene)
 		timeline.Events = append(timeline.Events, ReplayEvent{
 			Kind:          "action",
 			ActionNumber:  action.ActionNumber,
 			StateRevision: action.StateRevision,
 			Outcome:       action.Outcome,
+			Command:       action.Command,
 			SceneName:     scene.Name,
 			SceneText:     scene.Description,
+			SceneEntities: entities,
+			SceneExits:    exits,
 			Status:        action.Status,
 		})
 		appendArtifacts(action.ActionNumber)
@@ -121,47 +160,63 @@ func BuildReplayTimeline(engine *game.Engine, gameID string) (ReplayTimeline, er
 
 func BuildReplaySteps(timeline ReplayTimeline) []ReplayStep {
 	steps := make([]ReplayStep, 0, timeline.ActionCount)
-	pending := make([]ReplayEvent, 0)
-	var currentImage ReplayEvent
+	var current ReplayStep
+	var recentActions []LiveAction
+	hasCurrent := false
+	actionWithoutArtifact := false
 	for _, event := range timeline.Events {
-		if event.Kind == "action" {
-			step := ReplayStep{
+		if event.Kind == "action" || event.Kind == "initial" {
+			if event.Kind == "action" {
+				recentActions = append([]LiveAction{{Number: event.ActionNumber, Command: event.Command, Outcome: event.Outcome, Status: string(event.Status)}}, recentActions...)
+				if len(recentActions) > liveActionLimit {
+					recentActions = recentActions[:liveActionLimit]
+				}
+			}
+			if hasCurrent && current.StateRevision != event.StateRevision {
+				current.ImageMIMEType = ""
+				current.ImageData = nil
+			}
+			current = ReplayStep{
 				ActionNumber:  event.ActionNumber,
 				StateRevision: event.StateRevision,
 				Outcome:       event.Outcome,
 				SceneName:     event.SceneName,
 				SceneText:     event.SceneText,
+				SceneEntities: event.SceneEntities,
+				SceneExits:    event.SceneExits,
+				RecentActions: append([]LiveAction(nil), recentActions...),
 				Status:        event.Status,
-				ImageMIMEType: currentImage.MIMEType,
-				ImageData:     append([]byte(nil), currentImage.Data...),
-				AudioEvents:   append([]ReplayEvent(nil), pending...),
+				ImageMIMEType: current.ImageMIMEType,
+				ImageData:     append([]byte(nil), current.ImageData...),
 			}
-			pending = pending[:0]
-			steps = append(steps, step)
+			steps = append(steps, current)
+			hasCurrent = true
+			actionWithoutArtifact = true
 			continue
 		}
-		if event.MIMEType == "image/png" || event.MIMEType == "image/jpeg" {
-			currentImage = event
-			if len(steps) > 0 && steps[len(steps)-1].ActionNumber == event.ActionNumber {
-				steps[len(steps)-1].ImageMIMEType = event.MIMEType
-				steps[len(steps)-1].ImageData = append([]byte(nil), event.Data...)
-			}
+		isImage := event.MIMEType == "image/png" || event.MIMEType == "image/jpeg"
+		isAudio := event.MIMEType == "audio/wav" || event.MIMEType == "audio/ogg" || event.MIMEType == "audio/mpeg" || event.Kind == "stop_audio"
+		if !isImage && !isAudio {
 			continue
 		}
-		if event.MIMEType == "audio/wav" || event.MIMEType == "audio/ogg" || event.MIMEType == "audio/mpeg" || event.Kind == "stop_audio" {
-			if len(steps) > 0 && steps[len(steps)-1].ActionNumber == event.ActionNumber {
-				steps[len(steps)-1].AudioEvents = append(steps[len(steps)-1].AudioEvents, event)
-			} else {
-				pending = append(pending, event)
-			}
+		if !hasCurrent {
+			current = ReplayStep{ActionNumber: event.ActionNumber, StateRevision: event.StateRevision, SceneName: event.SceneName, SceneText: event.SceneText, SceneEntities: event.SceneEntities, SceneExits: event.SceneExits}
+			hasCurrent = true
+		} else {
+			current.AudioEvents = nil
 		}
-	}
-	if len(steps) == 0 && (len(pending) > 0 || len(currentImage.Data) > 0) {
-		steps = append(steps, ReplayStep{
-			ImageMIMEType: currentImage.MIMEType,
-			ImageData:     append([]byte(nil), currentImage.Data...),
-			AudioEvents:   append([]ReplayEvent(nil), pending...),
-		})
+		if isImage {
+			current.ImageMIMEType = event.MIMEType
+			current.ImageData = append([]byte(nil), event.Data...)
+		} else {
+			current.AudioEvents = []ReplayEvent{event}
+		}
+		if actionWithoutArtifact {
+			steps[len(steps)-1] = current
+		} else {
+			steps = append(steps, current)
+		}
+		actionWithoutArtifact = false
 	}
 	return steps
 }

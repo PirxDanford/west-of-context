@@ -93,4 +93,4 @@ If future operational telemetry is justified, propose it separately, require exp
 - [RFC 0001: MCP Game Engine Core](0001-mcp-game-engine-core.md)
 - [RFC 0003: Player-System Interpretation and Presentation](0003-narration-layer-and-llm-agnostic-player-interface.md)
 - [RFC 0006: Save, Load, and Replay](0006-save-load-and-replay.md)
-- [RFC 0009: Player-Facing App Telemetry](0009-player-facing-app-telemetry.md)
+- [RFC 0009: Player-Reviewed Diagnostic Reports](0009-player-facing-app-telemetry.md)
